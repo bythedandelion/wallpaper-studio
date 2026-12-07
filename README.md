@@ -1,13 +1,19 @@
 # Wallpaper Studio
 
-Aplicació local per a Windows que prepara fons de pantalla (QHD 2560 × 1440 per defecte) a partir d'imatges pròpies o autoritzades. Permet comparar motors de redimensionament i exportar PNG sense tocar mai els originals.
+Aplicació local per a Windows que converteix les teves imatges en fons de pantalla (QHD 2560 × 1440 per defecte) i neteja fotos duplicades. Compara motors de redimensionament clàssics i neuronals, i exporta PNG sense tocar mai els originals.
 
-- Processament 100 % local: sense telemetria, sense núvol, sense serveis residents.
-- Cap lot s'executa sense que hagis revisat, aprovat i confirmat les imatges.
-- Retall o marges sempre explícits. No es genera contingut nou.
-- La mida de sortida no implica resolució nativa ni detall recuperat.
+![Comparador: Lanczos contra Real-ESRGAN a 200 %](docs/img/2-comparador.png)
 
-Documentació: [especificació](docs/especificacio.md) · [decisions tècniques](docs/decisions.md) · [benchmark](docs/benchmark.md)
+- **Biblioteca** amb inventari, retall o marges explícits i previsualització.
+- **Comparador** de motors a 100 % real, amb les dues vistes sincronitzades: Lanczos, bicúbic i, opcionalment, Real-ESRGAN a la GPU (DirectML: NVIDIA, AMD o Intel).
+- **Lots** amb cancel·lació, informe CSV/JSON i reintent de les imatges que fallen.
+- **Duplicats**: troba la mateixa foto en mides o compressions diferents i envia les còpies a la Paperera de reciclatge.
+- Processament **100 % local**: sense telemetria, sense núvol, sense serveis residents.
+- La mida de sortida no implica resolució nativa ni detall recuperat, i l'app ho diu.
+
+**Documentació:** [guia d'ús amb captures](docs/GUIA.md) · [decisions tècniques](docs/decisions.md) · [benchmark](docs/benchmark.md) · [especificació](docs/especificacio.md)
+
+> **In English:** Wallpaper Studio is a local Windows app (Python + PySide6) that turns your images into wallpapers and finds duplicate photos across sizes and formats. It compares Lanczos/bicubic with an optional Real-ESRGAN engine on the GPU (ONNX Runtime + DirectML), never modifies originals, and sends deleted duplicates to the Recycle Bin. The UI and docs are in Catalan.
 
 ## Requisits
 
@@ -16,6 +22,12 @@ Documentació: [especificació](docs/especificacio.md) · [decisions tècniques]
 - ~350 MB de disc per a l'entorn
 
 ## Posada en marxa
+
+Baixa el projecte en una **ruta curta** (per exemple `C:\WallpaperStudio`; el motor neuronal no funciona en rutes llargues):
+
+```powershell
+git clone https://github.com/bythedandelion/wallpaper-studio.git C:\WallpaperStudio
+```
 
 Des de la carpeta del projecte, a PowerShell:
 
@@ -168,3 +180,11 @@ Remove-Item -Recurse "$env:LOCALAPPDATA\WallpaperStudio"
 ```
 
 No s'instal·la res fora d'aquestes dues ubicacions: ni serveis, ni tasques programades, ni entrades d'inici, ni paquets globals.
+
+## Llicència
+
+[MIT](LICENSE).
+
+Components de tercers, que no s'inclouen en aquest repositori: s'instal·len o es baixen a part.
+- **Pillow** (MIT-CMU), **numpy** (BSD), **PySide6** (LGPL v3), **ONNX Runtime** (MIT).
+- **Pesos de Real-ESRGAN** (opcionals): el codi de Real-ESRGAN és BSD-3-Clause, però la llicència dels pesos no consta explícitament. `tools/fetch_models.py` els baixa de les publicacions oficials del projecte i en verifica el SHA-256.

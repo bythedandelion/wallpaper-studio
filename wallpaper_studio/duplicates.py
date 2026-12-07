@@ -157,8 +157,10 @@ def group_photos(photos: list[PhotoInfo], strict: int = STRICT, loose: int = LOO
                  thumb_tol: float = THUMB_TOL) -> list[DupGroup]:
     """Agrupació en estrella al voltant de la millor còpia. No encadena (A~B~C no uneix A i C
     si C és lluny d'A), per evitar grups grans de fotos només semblants."""
+    # Millor còpia: més píxels; a igualtat, la més antiga (sol ser l'original, no l'edició o la
+    # recompressió), i després la de més bytes.
     ok = sorted((p for p in photos if not p.error),
-                key=lambda p: (-p.pixels, -p.size_bytes, p.rel_path.casefold()))
+                key=lambda p: (-p.pixels, p.mtime, -p.size_bytes, p.rel_path.casefold()))
     if not ok:
         return []
     hashes = np.array([p.phash for p in ok], dtype=np.uint64)
@@ -184,7 +186,7 @@ def group_photos(photos: list[PhotoInfo], strict: int = STRICT, loose: int = LOO
         # l'original es marca encara que la «millor» del grup sigui una versió editada.
         members = [Member(keeper, 0, 0.0, True, False)]
         kept = [keeper]
-        for j in sorted(idx, key=lambda j: (-ok[j].pixels, -ok[j].size_bytes, ok[j].rel_path.casefold())):
+        for j in sorted(idx, key=lambda j: (-ok[j].pixels, ok[j].mtime, -ok[j].size_bytes, ok[j].rel_path.casefold())):
             p = ok[j]
             same_as = ""
             for k in kept:

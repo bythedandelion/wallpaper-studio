@@ -232,8 +232,10 @@ class DuplicatesTab(QWidget):
                     sim = f"còpia exacta de «{Path(m.same_as).name}»"
                 elif m.suggested_delete:
                     sim = f"mateixa foto que «{Path(m.same_as).name}» (altra mida o compressió)"
+                elif m.distance <= duplicates.STRICT:
+                    sim = "semblant: mateixa imatge amb un altre color o brillantor (edició?)"
                 else:
-                    sim = f"semblant (distància {m.distance}): revisa-la"
+                    sim = f"semblant: retall o contingut diferent (distància {m.distance})"
                 it = QTreeWidgetItem(["", p.rel_path, f"{p.width} × {p.height}", human_bytes(p.size_bytes),
                                       datetime.fromtimestamp(p.mtime).strftime("%Y-%m-%d %H:%M"), sim])
                 it.setData(0, ROLE_REL, p.rel_path)
