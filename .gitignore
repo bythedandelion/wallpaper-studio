@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+bench/out/
+models/
+dist/
+build/
+*.spec.bak
+scratch_freeze.txt
