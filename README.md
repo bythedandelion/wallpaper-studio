@@ -1,0 +1,113 @@
+# Wallpaper Studio
+
+Aplicació local per a Windows que prepara fons de pantalla (QHD 2560 × 1440 per defecte) a partir d'imatges pròpies o autoritzades. Permet comparar motors de redimensionament i exportar PNG sense tocar mai els originals.
+
+- Processament 100 % local: sense telemetria, sense núvol, sense serveis residents.
+- Cap lot s'executa sense que hagis revisat, aprovat i confirmat les imatges.
+- Retall o marges sempre explícits. No es genera contingut nou.
+- La mida de sortida no implica resolució nativa ni detall recuperat.
+
+Documentació: [especificació](docs/especificacio.md) · [decisions tècniques](docs/decisions.md) · [benchmark](docs/benchmark.md)
+
+## Requisits
+
+- Windows 10/11 x64
+- Python 3.14 (provat amb 3.14.4). Amb el *Python install manager* és `py install 3.14`
+- ~350 MB de disc per a l'entorn
+
+## Posada en marxa
+
+Des de la carpeta del projecte, a PowerShell:
+
+```powershell
+py -3.14 -m venv .venv
+```
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
+```
+
+Això instal·la, només dins de `.venv`, les versions fixades: Pillow 13.0.0, numpy 2.5.5, PySide6-Essentials 6.12.1, pytest 9.2.0 i pytest-qt 4.5.0.
+
+## Obrir l'aplicació
+
+```powershell
+.\.venv\Scripts\python.exe -m wallpaper_studio
+```
+
+O amb doble clic a `WallpaperStudio.bat`.
+
+## Flux de treball
+
+1. **Biblioteca**: «Tria la carpeta d'origen…» i després «Inventaria». Cada fitxer queda amb el format, les dimensions, la proporció, l'estat (apta / malmesa / animada / format no compatible / massa gran) i els duplicats exactes per hash. No s'esborra res.
+2. Selecciona files i aprova-les amb **Espai**. Si la proporció no coincideix amb la destinació, tria **Retall (C)** o **Marges (M)**, i ajusta la posició amb els controls lliscants. La previsualització mostra la zona que es descarta o els marges.
+3. **Comparador**: dues vistes sincronitzades a la mateixa mida de sortida. Tria un motor a cada vista: «Original (píxels sense interpolar)», Lanczos o Bicúbic, amb nitidesa opcional o sense. Zoom: **F** ajusta a la finestra (reduït, no és al píxel), **1** 100 % real (1 píxel d'imatge = 1 píxel de pantalla, també amb escalat de Windows), **2/4/8**. Arrossega per desplaçar-te: les dues vistes es mouen alhora. Sota cada vista hi ha el motor, la resolució, la durada i si hi ha reconstrucció neuronal.
+4. **Cua i resultats**: tria una carpeta de sortida diferent de la d'origen, revisa la cua i prem «Inicia el lot…». Hi ha una confirmació. Pots cancel·lar en qualsevol moment: el que no s'ha processat queda «pendent». A la carpeta de sortida es genera un informe `informe-AAAAMMDD-HHMMSS.json` / `.csv`.
+5. **Configuració**: mida (QHD, Full HD, 4K o personalitzada entre 320 × 240 i 7680 × 4320), motor per defecte, política de color, color dels marges i nitidesa (desactivada per defecte).
+
+Noms de sortida: `<nom>_<amplada>x<alçada>_<motor>.png`. Si ja existeix, s'hi afegeix `_2`, `_3`… Mai no se sobreescriu.
+
+## Quin motor faig servir?
+
+Segons el [benchmark](docs/benchmark.md) (conjunt sintètic): **Lanczos** per a fotografies i paisatges; **Bicúbic** per a captures amb text o interfície, perquè fa menys halos. Nitidesa desactivada. Les diferències són petites: compara-ho al comparador amb les teves imatges.
+
+## Proves
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Les proves de GUI s'executen amb la plataforma Qt `offscreen` (sense obrir finestres). Totes les imatges de prova es generen; no se'n fa servir cap de real.
+
+## Benchmark
+
+```powershell
+.\.venv\Scripts\python.exe bench\run_benchmark.py
+```
+
+```powershell
+.\.venv\Scripts\python.exe bench\summarize.py
+```
+
+Els resultats i els fulls de retalls es desen a `bench\out\` (no versionat).
+
+## Configuració
+
+Fitxer: `%LOCALAPPDATA%\WallpaperStudio\config.json`. Només hi ha preferències, cap ruta:
+
+```json
+{
+  "version": 1,
+  "settings": {
+    "target_key": "qhd",            // qhd | fhd | uhd | custom
+    "custom_width": 2560, "custom_height": 1440,
+    "engine_id": "lanczos",          // lanczos | bicubic
+    "color_policy": "srgb",          // srgb | preserve
+    "pad_color": "#000000",
+    "sharpen_enabled": false,
+    "sharpen_radius": 1.0, "sharpen_percent": 40, "sharpen_threshold": 3,
+    "include_subfolders": false
+  }
+}
+```
+
+(Els comentaris són només il·lustratius: el fitxer real és JSON estricte.) Els valors fora de rang es corregeixen en carregar-los, i un fitxer malmès s'ignora amb un avís.
+
+## Límits i memòria
+
+- Entrada: PNG, JPEG i WebP estàtics, fins a 120 MP i 300 MB per fitxer.
+- Memòria mesurada del redimensionament: ~21 MB addicionals per a una sortida QHD i ~48 MB per a una 4K. Amb una entrada de 120 MP, la càrrega i la conversió poden arribar a ~1,5–2 GB (estimació no mesurada).
+- Sortida: PNG de 8 bits per canal (RGB o RGBA).
+- Color: es converteix a sRGB i s'etiqueta sRGB (per defecte), o es conserva el perfil original. Les imatges sense perfil no s'etiqueten. No es copien EXIF ni XMP.
+
+## Desinstal·lació
+
+1. Tanca l'aplicació.
+2. Esborra la carpeta del projecte (inclou `.venv`). Si en algun moment s'hi afegeixen models opcionals, seran a `models\` i s'esborren amb la carpeta.
+3. Esborra la configuració:
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\WallpaperStudio"
+```
+
+No s'instal·la res fora d'aquestes dues ubicacions: ni serveis, ni tasques programades, ni entrades d'inici, ni paquets globals.
