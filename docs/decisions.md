@@ -33,7 +33,7 @@ No hi havia cap carpeta de projecte oberta: el projecte es crea en una carpeta p
 | Pillow | 13.0.0 (oct. 2026) | MIT-CMU | Descodificació, remostreig, LittleCMS (ICC) | Roda cp314 win_amd64; `littlecms2`, `webp` i `jpg` actius al PC |
 | numpy | 2.5.5 | BSD-3 i altres | 16 bits, mètriques | Roda cp314 |
 | PySide6-Essentials | 6.12.1 (des. 2026) | LGPL-3.0 / GPL | GUI Qt oficial; roda abi3 (≥ cp310) compatible amb 3.14 | Importa Qt 6.12.1 i s'ha executat amb la plataforma `windows` nativa |
-| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 313 proves a `C:\WallpaperStudio`: 312 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador). Sense el motor neuronal, les proves que el necessiten s'ometen indicant el motiu |
+| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 323 proves a `C:\WallpaperStudio`: 321 passades, 2 omeses (enllaços simbòlics: requereix el mode desenvolupador; paperera real: opcional, executada i verificada a part). Sense el motor neuronal, les proves que el necessiten s'ometen indicant el motiu |
 
 Mida instal·lada del `.venv`: ~310 MB. Només s'ha instal·lat `PySide6-Essentials` (no `PySide6` complet amb *Addons*) per reduir la mida: no calen ni WebEngine ni 3D.
 
@@ -120,3 +120,26 @@ Estat: **incorporat com a component opcional** (autorització de l'usuari, 2026-
 ## 10. Nitidesa i soroll
 
 La màscara de desenfocament està desactivada per defecte, amb límits estrets (radi 0,3–2, intensitat 0–120 %, llindar 0–10) i no s'aplica a l'alfa. El benchmark mostra que millora poc PSNR i SSIM però duplica la sobreoscil·lació (halos) en text i quadrícules (§ benchmark). Per això continua desactivada per defecte. **No s'ha implementat reducció de soroll**: l'especificació la deixa opcional i cap prova n'ha demostrat la necessitat.
+
+## 11. Duplicats i eliminació
+
+Petició posterior de l'usuari: trobar fotos personals duplicades, també amb mides diferents, i eliminar-les. És l'única part de l'app que elimina fitxers. La preparació de fons continua sense tocar mai els originals.
+
+- **Detecció**: SHA-256 per a les còpies exactes, i pHash (DCT 32×32 de la luma, 64 bits) per a la mateixa foto en una altra mida o compressió. Els JPEG es descodifiquen a escala reduïda (`draft`). S'aplica l'orientació EXIF.
+- **Calibratge** (40 imatges sintètiques amb textura de foto, cap foto real; distància = bits diferents sobre 64):
+
+  | Cas | pHash | Miniatura 16×16 (nivells) |
+  |---|---:|---:|
+  | Mateixa foto: 50 %, 25 %, 1280 px, JPEG q40–q70, combinats | ≤ 2 | ≤ 0,43 |
+  | +15 % brillantor / +20 % contrast | ≤ 2 | 12–19 / 1,3–2,5 |
+  | +20 % saturació / retall 1,5 % / retall 3 % | — / — / 4–14 | 2,2–4,6 / 3,1–4,6 / 6–8,6 |
+  | Fotos diferents (780 parelles) | ≥ 20 | — |
+
+  El pHash no veu els canvis globals de brillantor, contrast o color. Per això, per marcar automàticament una foto cal **pHash ≤ 4 i miniatura ≤ 1,0** (o SHA-256 igual). Les fotos fins a pHash 12 amb la mateixa proporció es mostren com a «semblants», sense marcar.
+- **Grups**: en estrella al voltant de la millor còpia (més píxels, després més bytes), sense encadenar. Dins del grup, cada foto es compara amb totes les de més qualitat que es conserven. Així una còpia petita de l'original es marca encara que la «millor» sigui una versió editada; aquest era un error trobat en provar-ho, i hi ha una prova de regressió. Cada membre guarda `same_as`, la foto de la qual és còpia.
+- **Eliminació**: `SHFileOperationW` amb `FOF_ALLOWUNDO` (paperera) i `FOF_WANTNUKEWARNING` (Windows avisa si no hi cap). Només en unitats locals fixes (`GetDriveTypeW`); a la xarxa o en unitats extraïbles s'esborraria definitivament, i es refusa. Abans de cada fitxer es comprova:
+  - que és dins de la carpeta i no és un enllaç;
+  - que el SHA-256 no ha canviat;
+  - que el grup conserva com a mínim una foto existent i sense canvis.
+- **Proves**: la paperera real s'ha provat i verificat amb la Shell de Windows (`WALLPAPER_STUDIO_TEST_RECYCLE=1`, fitxer de prova de 64×48). La resta de proves hi injecten una paperera falsa per no omplir la de l'usuari.
+- **Rendiment**: 100 JPEG sintètics de 12 MP en 0,2 s (8 fils) amb els fitxers a la memòria cau del sistema. Amb fotos reals, el límit serà la lectura de disc. No s'ha executat amb fotos reals de l'usuari.

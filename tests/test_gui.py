@@ -205,3 +205,41 @@ def test_library_lists_matching_aspect_first(qtbot, win, src_dir):
             | win.library.table.selectionModel().SelectionFlag.Rows)
     qtbot.keyClick(win.library.table, Qt.Key.Key_Space)
     assert sorted(i.rel_path for i in win.state.approved_items()) == ["a quatre-terços.png", "d quadrada.png"]
+
+
+def test_duplicates_tab_scan_guard_and_delete(qtbot, win, src_dir, tmp_path):
+    import shutil
+
+    from conftest import photo
+    from PIL import ImageEnhance
+
+    base = photo(7, 1600, 1000)
+    base.save(src_dir / "a gran.png")
+    base.resize((800, 500)).save(src_dir / "b petita.jpg", quality=85)
+    ImageEnhance.Brightness(base).enhance(1.2).save(src_dir / "c editada.png")
+    photo(8).save(src_dir / "d altra.png")
+    tab = win.duplicates
+    trash_dir = tmp_path / "paperera"
+    trash_dir.mkdir()
+    tab.trash = lambda p: shutil.move(str(p), trash_dir / p.name)
+    tab.confirm = False
+    win.tabs.setCurrentWidget(tab)
+    tab.set_folder(src_dir)
+    tab.start_scan()
+    qtbot.waitUntil(lambda: tab.result is not None and not tab.task.isRunning(), timeout=30_000)
+    assert tab.tree.topLevelItemCount() == 1
+    assert tab.marked() == {"b petita.jpg"}  # l'editada no es marca sola
+    # no deixa marcar totes les d'un grup
+    items = {it.data(0, Qt.ItemDataRole.UserRole): it for it in tab._all_members()}
+    items["c editada.png"].setCheckState(0, Qt.CheckState.Checked)
+    items["a gran.png"].setCheckState(0, Qt.CheckState.Checked)
+    assert items["a gran.png"].checkState(0) == Qt.CheckState.Unchecked
+    assert "com a mínim una" in tab.lbl_marked.text()
+    # previsualització de la seleccionada
+    tab.tree.setCurrentItem(items["b petita.jpg"])
+    qtbot.waitUntil(lambda: tab.pv_sel._pm is not None and tab.pv_keep._pm is not None, timeout=20_000)
+    tab.delete_marked()
+    qtbot.waitUntil(lambda: not tab.task.isRunning() and "paperera" in tab.lbl_summary.text().lower(), timeout=20_000)
+    assert sorted(p.name for p in trash_dir.iterdir()) == ["b petita.jpg", "c editada.png"]
+    assert sorted(p.name for p in src_dir.iterdir()) == ["a gran.png", "d altra.png"]
+    assert tab.tree.topLevelItemCount() == 0  # el grup ja no té duplicats

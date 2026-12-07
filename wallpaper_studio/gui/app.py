@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QTabWidget
 from .. import APP_NAME, __version__, config
 from .common import STYLESHEET, AppState, dark_palette
 from .compare import CompareTab
+from .duplicates_tab import DuplicatesTab
 from .library import LibraryTab
 from .queue_tab import QueueTab
 from .settings_tab import SettingsTab
@@ -24,14 +25,17 @@ class MainWindow(QMainWindow):
         self.compare = CompareTab(self.state)
         self.queue = QueueTab(self.state, lambda: self.state.inventory.root if self.state.inventory else None)
         self.settings = SettingsTab(self.state)
+        self.duplicates = DuplicatesTab()
         self.tabs.addTab(self.library, "1 · &Biblioteca")
         self.tabs.addTab(self.compare, "2 · C&omparador")
         self.tabs.addTab(self.queue, "3 · C&ua i resultats")
         self.tabs.addTab(self.settings, "4 · Con&figuració")
+        self.tabs.addTab(self.duplicates, "5 · Du&plicats")
         self.library.open_compare.connect(lambda: self.tabs.setCurrentWidget(self.compare))
         self.setCentralWidget(self.tabs)
         self.resize(1400, 860)
-        self.statusBar().showMessage("Processament local. Els originals no es modifiquen mai.")
+        self.statusBar().showMessage("Processament local. Els fons es generen sense tocar mai els originals; "
+                                     "la pestanya Duplicats només envia a la paperera el que hi marquis.")
         if warning:
             self.statusBar().showMessage(warning)
 
@@ -43,7 +47,7 @@ class MainWindow(QMainWindow):
                 return
             self.queue.task.cancel()
             self.queue.task.wait(30_000)
-        for t in (self.library.task,):
+        for t in (self.library.task, self.duplicates.task):
             if t and t.isRunning():
                 t.cancel()
                 t.wait(10_000)

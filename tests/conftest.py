@@ -118,3 +118,19 @@ def png_bytes(im: Image.Image) -> bytes:
     b = io.BytesIO()
     im.save(b, "PNG")
     return b.getvalue()
+
+
+def photo(seed: int, w: int = 1200, h: int = 800) -> Image.Image:
+    """Imatge sintètica amb textura de foto (soroll multiescala + degradat). Llavors diferents
+    donen imatges independents; no es fa servir cap foto real."""
+    rng = np.random.default_rng(seed)
+    sw, sh = w // 4, h // 4
+    acc = np.zeros((sh, sw, 3))
+    for o in range(1, 7):
+        cells = max(2, 2 ** o)
+        n = rng.normal(0, 1, (max(2, cells * sh // sw), cells, 3))
+        n = ((n - n.min()) / (np.ptp(n) + 1e-9) * 255).astype(np.uint8)
+        acc += np.asarray(Image.fromarray(n).resize((sw, sh), Image.Resampling.BICUBIC), float) / (2 ** o)
+    acc = (acc - acc.min()) / np.ptp(acc) * 200
+    acc += np.linspace(0, 55, sh)[:, None, None] * rng.uniform(-1, 1, 3)
+    return Image.fromarray(np.clip(acc, 0, 255).astype(np.uint8)).resize((w, h), Image.Resampling.BICUBIC)

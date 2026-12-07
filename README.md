@@ -93,6 +93,21 @@ Desinstal·lació del motor:
 Get-ChildItem models -Exclude MANIFEST.json | Remove-Item
 ```
 
+## Duplicats (pestanya 5)
+
+Busca fotos repetides en una carpeta que triïs, encara que tinguin una altra mida, format o compressió.
+
+1. «Tria la carpeta…» i «Cerca duplicats». Per defecte inclou les subcarpetes. Analitza PNG, JPEG i WebP; la resta de formats (HEIC, RAW…) s'ignoren i es compten.
+2. Cada grup té la **millor còpia** (més resolució) i les altres fotos. Només es marquen automàticament:
+   - les **còpies exactes** (mateixos bytes);
+   - la **mateixa foto en una altra mida o compressió**. Al costat s'indica de quina foto és còpia.
+3. Les **semblants** (ràfegues, versions editades amb una altra brillantor, color o retall) apareixen al grup però **no es marquen mai soles**. Decideix-ho tu: a la dreta veus la que es conserva i la seleccionada.
+4. «Envia les marcades a la paperera…». Hi ha una confirmació, i:
+   - Van a la **Paperera de reciclatge**: es poden recuperar mentre no la buidis.
+   - De cada grup se'n conserva **com a mínim una**. L'app no et deixa marcar-les totes.
+   - Just abans d'eliminar cada foto es comprova que no hagi canviat des de l'anàlisi i que la que es conserva continuï existint.
+   - Només funciona en unitats locals: en una unitat de xarxa o USB Windows esborraria definitivament, i l'app ho refusa.
+
 ## Proves
 
 ```powershell
