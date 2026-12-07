@@ -9,3 +9,6 @@ dist/
 build/
 *.spec.bak
 scratch_freeze.txt
+
+# Icona personal (opcional): la carrega l'app si hi és; no es publica
+icona.ico

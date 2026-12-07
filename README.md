@@ -49,6 +49,14 @@ This installs the pinned versions, only inside `.venv`: Pillow 13.0.0, numpy 2.5
 
 Or double-click `WallpaperStudio.bat`.
 
+To add it to the Start menu, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\crea_acces_directe.ps1
+```
+
+Then right-click «Wallpaper Studio» in the Start menu to pin it. If there is an `icona.ico` in the project root, it becomes the shortcut, window and taskbar icon (the file is ignored by git).
+
 ## Workflow
 
 1. **Library** («Biblioteca»):

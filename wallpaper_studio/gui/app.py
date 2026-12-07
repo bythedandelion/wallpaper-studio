@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QTabWidget
 
 from .. import APP_NAME, __version__, config
@@ -54,10 +56,22 @@ class MainWindow(QMainWindow):
         super().closeEvent(e)
 
 
+# Icona opcional: si hi ha un icona.ico a l'arrel del projecte, és la de la finestra i la barra de tasques.
+ICON_PATH = Path(__file__).resolve().parents[2] / "icona.ico"
+# Identificador propi perquè Windows no l'agrupi amb altres programes de Python. L'accés directe del
+# menú Inici ha de portar el mateix (vegeu tools\crea_acces_directe.ps1).
+APP_USER_MODEL_ID = "WallpaperStudio.App"
+
+
 def main(argv: list[str] | None = None) -> int:
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName(APP_NAME)
+    if ICON_PATH.exists():
+        app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setStyle("Fusion")
     app.setPalette(dark_palette())
     app.setStyleSheet(STYLESHEET)
