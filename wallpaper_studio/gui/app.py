@@ -1,0 +1,63 @@
+"""Finestra principal i punt d'entrada de la GUI."""
+from __future__ import annotations
+
+import sys
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QTabWidget
+
+from .. import APP_NAME, __version__, config
+from .common import STYLESHEET, AppState, dark_palette
+from .compare import CompareTab
+from .library import LibraryTab
+from .queue_tab import QueueTab
+from .settings_tab import SettingsTab
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, settings: config.Settings | None = None, warning: str | None = None) -> None:
+        super().__init__()
+        self.setWindowTitle(f"{APP_NAME} {__version__}")
+        self.state = AppState(settings or config.Settings())
+        self.tabs = QTabWidget()
+        self.library = LibraryTab(self.state)
+        self.compare = CompareTab(self.state)
+        self.queue = QueueTab(self.state, lambda: self.state.inventory.root if self.state.inventory else None)
+        self.settings = SettingsTab(self.state)
+        self.tabs.addTab(self.library, "1 · &Biblioteca")
+        self.tabs.addTab(self.compare, "2 · C&omparador")
+        self.tabs.addTab(self.queue, "3 · C&ua i resultats")
+        self.tabs.addTab(self.settings, "4 · Con&figuració")
+        self.library.open_compare.connect(lambda: self.tabs.setCurrentWidget(self.compare))
+        self.setCentralWidget(self.tabs)
+        self.resize(1400, 860)
+        self.statusBar().showMessage("Processament local. Els originals no es modifiquen mai.")
+        if warning:
+            self.statusBar().showMessage(warning)
+
+    def closeEvent(self, e) -> None:
+        if self.queue.task and self.queue.task.isRunning():
+            r = QMessageBox.question(self, "Lot en curs", "Hi ha un lot en curs. Vols cancel·lar-lo i sortir?")
+            if r != QMessageBox.StandardButton.Yes:
+                e.ignore()
+                return
+            self.queue.task.cancel()
+            self.queue.task.wait(30_000)
+        for t in (self.library.task,):
+            if t and t.isRunning():
+                t.cancel()
+                t.wait(10_000)
+        super().closeEvent(e)
+
+
+def main(argv: list[str] | None = None) -> int:
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    app = QApplication(argv if argv is not None else sys.argv)
+    app.setApplicationName(APP_NAME)
+    app.setStyle("Fusion")
+    app.setPalette(dark_palette())
+    app.setStyleSheet(STYLESHEET)
+    settings, warning = config.load()
+    w = MainWindow(settings, warning)
+    w.show()
+    return app.exec()

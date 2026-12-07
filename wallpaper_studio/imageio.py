@@ -243,6 +243,24 @@ def normalize_color(im: Image.Image, policy: str = "srgb") -> LoadedImage:
     return LoadedImage(_icc_to_srgb(im, icc), SRGB_ICC_BYTES, notes)
 
 
+def load_preview(path: Path, max_side: int = 1024) -> Image.Image:
+    """Previsualització reduïda (sRGB) per a la biblioteca. Només per mostrar, mai per exportar."""
+    im = _open_checked(Path(path))
+    try:
+        if im.format == "JPEG":
+            im.draft("RGB", (max_side, max_side))  # descodificació reduïda: menys memòria
+        _decode(im)
+        oriented = ImageOps.exif_transpose(im)
+        if im.info.get("icc_profile"):
+            oriented.info["icc_profile"] = im.info["icc_profile"]
+        loaded = normalize_color(oriented, "srgb")
+        out = loaded.image
+        out.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
+        return out
+    finally:
+        im.close()
+
+
 def load_for_processing(path: Path, policy: str = "srgb") -> LoadedImage:
     """Obre, descodifica, aplica l'orientació EXIF i normalitza el color. No toca el fitxer."""
     im = _open_checked(Path(path))

@@ -1,0 +1,118 @@
+"""Proves mínimes de GUI (Qt offscreen). Comproven el flux real, no mocks del nucli."""
+import time
+
+import pytest
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+
+from conftest import gradient
+from wallpaper_studio import fsutil
+from wallpaper_studio.batch import Outcome
+from wallpaper_studio.geometry import FitMode
+from wallpaper_studio.gui.app import MainWindow
+
+pytestmark = pytest.mark.gui
+
+
+@pytest.fixture
+def win(qtbot):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.show()
+    return w
+
+
+def _inventory(qtbot, w, src):
+    w.library.set_source(src)
+    w.library.start_scan()
+    qtbot.waitUntil(lambda: w.state.inventory is not None and not w.library.task.isRunning(), timeout=20_000)
+
+
+def test_inventory_approve_and_batch(qtbot, win, src_dir, out_dir):
+    gradient(1920, 1080).save(src_dir / "a ñ.png")
+    gradient(1000, 1000).save(src_dir / "quadrada.png")
+    before = {p.name: fsutil.sha256_file(p) for p in src_dir.iterdir()}
+    _inventory(qtbot, win, src_dir)
+    assert win.library.model.rowCount() == 2
+    # selecciona totes i aprova amb la drecera Espai
+    win.library.table.setFocus()
+    win.library.table.selectAll()
+    qtbot.keyClick(win.library.table, Qt.Key.Key_Space)
+    assert len(win.state.approved_items()) == 2
+    win.queue.set_out_dir(out_dir)
+    assert not win.queue.btn_start.isEnabled()  # la quadrada encara no té composició
+    win.state.decision("quadrada.png").mode = FitMode.PAD
+    win.state.decisions_changed.emit()
+    assert win.queue.btn_start.isEnabled()
+    win.queue.confirm = False
+    win.queue.start()
+    qtbot.waitUntil(lambda: win.queue.summary is not None, timeout=30_000)
+    assert win.queue.summary.count(Outcome.DONE) == 2
+    assert "Completat" in win.queue.lbl_status.text()
+    assert {p.name: fsutil.sha256_file(p) for p in src_dir.iterdir()} == before
+
+
+def test_gui_stays_responsive_and_cancel_is_reported(qtbot, win, src_dir, out_dir):
+    for i in range(8):
+        gradient(3000, 1688).save(src_dir / f"{i}.png")
+    _inventory(qtbot, win, src_dir)
+    for it in win.state.inventory.items:
+        d = win.state.decision(it.rel_path)
+        d.approved, d.mode = True, FitMode.CROP
+    win.state.decisions_changed.emit()
+    win.queue.set_out_dir(out_dir)
+    win.queue.confirm = False
+
+    gaps = []
+    clock = QElapsedTimer()
+    clock.start()
+    last = [clock.elapsed()]
+
+    def tick():
+        now = clock.elapsed()
+        gaps.append(now - last[0])
+        last[0] = now
+
+    timer = QTimer()
+    timer.setInterval(20)
+    timer.timeout.connect(tick)
+    timer.start()
+    win.queue.start()
+    qtbot.waitUntil(lambda: win.queue.progress.value() >= 2, timeout=60_000)
+    qtbot.mouseClick(win.queue.btn_cancel, Qt.MouseButton.LeftButton)
+    qtbot.waitUntil(lambda: win.queue.summary is not None, timeout=60_000)
+    timer.stop()
+    s = win.queue.summary
+    assert s.cancelled and "Cancel·lat" in win.queue.lbl_status.text()
+    assert s.count(Outcome.PENDING) >= 1 and s.count(Outcome.DONE) >= 2
+    assert len(list(out_dir.glob("*.png"))) == s.count(Outcome.DONE)
+    # el fil de la interfície continua atenent esdeveniments mentre es processa
+    assert len(gaps) > 10 and max(gaps) < 300, f"pausa màxima {max(gaps)} ms"
+
+
+def test_compare_renders_both_panes(qtbot, win, src_dir):
+    gradient(1280, 720).save(src_dir / "a.png")
+    _inventory(qtbot, win, src_dir)
+    win.library.table.selectRow(0)
+    win.tabs.setCurrentWidget(win.compare)
+    qtbot.waitUntil(lambda: not win.compare.a.view.item.pixmap().isNull()
+                    and not win.compare.b.view.item.pixmap().isNull(), timeout=20_000)
+    assert win.compare.a.view.item.pixmap().width() == 2560
+    assert "Reconstrucció neuronal: No" in win.compare.b.info.text()
+    win.compare.zoom.setCurrentIndex(1)  # 100 %
+    dpr = win.compare.a.view.devicePixelRatioF()
+    assert abs(win.compare.a.view.transform().m11() - 1 / dpr) < 1e-9
+    assert win.compare.a.view.item.transformationMode() == Qt.TransformationMode.FastTransformation
+    # mateix viewport a les dues vistes: la sincronia mostra la mateixa zona
+    assert win.compare.a.view.viewport().size() == win.compare.b.view.viewport().size()
+    win.compare.a.view.horizontalScrollBar().setValue(700)
+    assert win.compare.b.view.horizontalScrollBar().value() == 700
+
+
+def test_output_same_as_source_blocks_start(qtbot, win, src_dir):
+    gradient(1920, 1080).save(src_dir / "a.png")
+    _inventory(qtbot, win, src_dir)
+    win.state.decision("a.png").approved = True
+    win.state.decisions_changed.emit()
+    win.queue.set_out_dir(src_dir)
+    assert not win.queue.btn_start.isEnabled()
+    assert "coincideix" in win.queue.lbl_out_warn.text()
