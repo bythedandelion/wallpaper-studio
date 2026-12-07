@@ -51,6 +51,46 @@ Noms de sortida: `<nom>_<amplada>x<alçada>_<motor>.png`. Si ja existeix, s'hi a
 
 Segons el [benchmark](docs/benchmark.md) (conjunt sintètic): **Lanczos** per a fotografies i paisatges; **Bicúbic** per a captures amb text o interfície, perquè fa menys halos. Nitidesa desactivada. Les diferències són petites: compara-ho al comparador amb les teves imatges.
 
+El motor neuronal opcional **no** és el predeterminat. En el benchmark només guanya en vores dures i en fonts JPEG, i en la resta perd fidelitat o altera el color i el to de les línies. Fes-lo servir només després de comparar-lo a 100 % amb Lanczos.
+
+## Motor neuronal opcional (Real-ESRGAN, local)
+
+És opcional: sense aquest motor l'aplicació funciona igual. Les sortides neuronals són **reconstruccions estimades**: poden inventar textura o modificar vores i patrons. Es marquen com a «NEURONAL» a la GUI i a l'informe. Resultats i recomanació: [docs/benchmark.md](docs/benchmark.md) §6.
+
+**Requisit: el projecte ha d'estar en una ruta curta** (per exemple `C:\WallpaperStudio`). Les DLL d'ONNX Runtime no es carreguen si la ruta supera el límit clàssic de Windows (260 caràcters). En aquest cas l'app ho indica i el motor surt com a «no disponible». No cal activar els camins llargs de Windows.
+
+1. Instal·la ONNX Runtime amb DirectML (~26 MB, només dins de `.venv`):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-neural.lock
+```
+
+2. Baixa els pesos oficials (72 MB) i verifica'ls contra `models\MANIFEST.json`:
+
+```powershell
+.\.venv\Scripts\python.exe -I tools\fetch_models.py
+```
+
+3. Converteix-los a ONNX en un entorn temporal amb torch (~800 MB, que s'esborra en acabar). Fes servir també una ruta curta:
+
+```powershell
+py -3.14 -m venv C:\wsx; C:\wsx\Scripts\python.exe -m pip install torch==2.15.0 onnx==1.23.2 onnxscript==0.7.2; C:\wsx\Scripts\python.exe -I tools\export_onnx.py "$PWD\models"; Remove-Item -Recurse -Force C:\wsx
+```
+
+La conversió carrega els pesos amb `weights_only=True` i comprova que l'arquitectura coincideixi exactament (`strict=True`). També actualitza els hashes dels `.onnx` al manifest.
+
+Motors resultants: `realesr-general-x4v3` (petit) i `realesrgan-x4plus` (gran), cadascun amb CPU o GPU DirectML. Cada dispositiu és un motor diferent: mai no es canvia de dispositiu sense avisar. A DirectML el fallback a CPU està desactivat. El motor neuronal només s'aplica quan cal ampliar.
+
+Desinstal·lació del motor:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip uninstall -y onnxruntime-directml flatbuffers protobuf sympy mpmath
+```
+
+```powershell
+Get-ChildItem models -Exclude MANIFEST.json | Remove-Item
+```
+
 ## Proves
 
 ```powershell

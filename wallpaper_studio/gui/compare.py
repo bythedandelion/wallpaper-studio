@@ -66,7 +66,10 @@ class Pane(QWidget):
         self.combo = QComboBox()
         self.combo.setAccessibleName(f"Motor de la vista {title}")
         for e in engines.all_engines():
-            self.combo.addItem(e.label + (" · NEURONAL" if e.neural else ""), e.id)
+            ok, why = e.availability()
+            self.combo.addItem(e.label + (" · NEURONAL" if e.neural else "") + ("" if ok else " (no disponible)"), e.id)
+            if not ok:
+                self.combo.setItemData(self.combo.count() - 1, why, Qt.ItemDataRole.ToolTipRole)
         self.combo.setCurrentIndex(max(0, self.combo.findData(default_engine)))
         self.chk_sharp = QCheckBox("+ nitidesa (paràmetres de Configuració)")
         self.view = ImageView()
@@ -232,7 +235,7 @@ class CompareTab(QWidget):
         task = Task(job, self)
         task.succeeded.connect(lambda payload, k=key: self._on_rendered(k, payload))
         task.failed.connect(lambda code, msg, p=pane: code != "CANCELLED" and p.info.setText(f"Error: {msg}"))
-        task.finished.connect(task.deleteLater)
+        task.delete_when_done(lambda t, k=key: self._tasks.get(k) is t and self._tasks.pop(k))
         self._tasks[key] = task
         task.start()
 

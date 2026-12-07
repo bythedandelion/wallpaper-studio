@@ -3,7 +3,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 bench/out/
-models/
+models/*
+!models/MANIFEST.json
 dist/
 build/
 *.spec.bak

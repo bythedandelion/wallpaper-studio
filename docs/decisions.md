@@ -33,7 +33,7 @@ No hi havia cap carpeta de projecte oberta: el projecte es crea en una carpeta p
 | Pillow | 13.0.0 (oct. 2026) | MIT-CMU | Descodificació, remostreig, LittleCMS (ICC) | Roda cp314 win_amd64; `littlecms2`, `webp` i `jpg` actius al PC |
 | numpy | 2.5.5 | BSD-3 i altres | 16 bits, mètriques | Roda cp314 |
 | PySide6-Essentials | 6.12.1 (des. 2026) | LGPL-3.0 / GPL | GUI Qt oficial; roda abi3 (≥ cp310) compatible amb 3.14 | Importa Qt 6.12.1 i s'ha executat amb la plataforma `windows` nativa |
-| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 295 proves: 294 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador) |
+| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 308 proves. Amb el motor neuronal (ruta curta): 307 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador). Sense (ruta llarga): 299 passades, 9 omeses amb el motiu |
 
 Mida instal·lada del `.venv`: ~310 MB. Només s'ha instal·lat `PySide6-Essentials` (no `PySide6` complet amb *Addons*) per reduir la mida: no calen ni WebEngine ni 3D.
 
@@ -98,7 +98,18 @@ Pillow remostreja RGBA en alfa premultiplicat (`RGBa`), i així s'eviten vores d
 
 ## 8. Motor neuronal (fase B/C)
 
-Estat: **no incorporat**. El nucli i la GUI estan preparats (`engines.register`, indicador `neural`, etiqueta «NEURONAL: reconstrucció estimada» a la GUI i a l'informe), però no s'ha descarregat cap pes ni cap binari. Vegeu `docs/benchmark.md` §6 per a l'estudi i la proposta, que requereix autorització.
+Estat: **incorporat com a component opcional** (autorització de l'usuari, 2026-12-07). Resultats a `docs/benchmark.md` §6.
+
+- **Per què ONNX i no els paquets `realesrgan`/`basicsr`**: no s'actualitzen des de 2022, són incompatibles amb torchvision recent i `basicsr` té un CVE sense corregir. Les arquitectures (RRDBNet, SRVGGNetCompact; BSD-3) s'han reescrit a `tools/export_onnx.py`, i la càrrega estricta del `state_dict` garanteix que coincideixen exactament amb els pesos.
+- **Per què no el binari ncnn-vulkan**: és un executable de 2022 sense manteniment, sense suma de verificació publicada i amb una llicència ambigua.
+- **Pesos**: URL oficials de les *releases*. Les mides coincideixen amb l'API de GitHub. SHA-256 registrat en baixar-los (*trust on first use*, perquè no n'hi ha cap d'oficial) a `models/MANIFEST.json`. Abans de fer servir els `.onnx` es verifica el seu hash.
+- **Conversió verificada**: la sortida d'ONNX Runtime (CPU i DirectML) difereix de la de torch en ≤ 5·10⁻⁶ (un nivell de color és 1/255 ≈ 4·10⁻³).
+- **Runtime**: `onnxruntime-directml` 1.24.4 (inclou els proveïdors CPU i DirectML, 26 MB). DirectML està en «sustained engineering»: té suport, però no rep funcions noves. **Windows ML** (la via recomanada) no s'ha provat. El *Windows App Runtime* 1.8 ja és present al sistema, però l'EP de NVIDIA es baixa a través del sistema (un component del sistema): requeriria una autorització a part. **CUDA** no s'ha instal·lat.
+- **Sense canvis silenciosos**: CPU i DirectML són motors diferents i, a DirectML, `session.disable_cpu_ep_fallback=1`. Si falta el runtime, el model o el hash no quadra, el motor surt «no disponible» amb el motiu, i el lot no comença.
+- **Pipeline**: retall enter que cobreix la zona → ×4 per tessel·les de 256 px amb 16 px de solapament (cancel·lable entre tessel·les) → un sol Lanczos fins a la mida final. L'alfa no passa pel model. És un segon remostreig, inevitable i declarat. Límit: 160 MP ampliats.
+- **Només ampliacions**: en una reducció, el motor neuronal retorna un error explícit.
+- **Limitació descoberta**: les DLL d'ONNX Runtime (i de `ml_dtypes`) no es carreguen des de rutes de més de 260 caràcters. El projecte ha d'estar en una ruta curta. No s'ha activat `LongPathsEnabled` (és una configuració del sistema).
+- **Concurrència**: dues crides `Run()` simultànies a la mateixa sessió DirectML fan caure el procés (corrupció del heap, `0xc0000374`). Passava quan les dues vistes del comparador feien servir el mateix motor. Ara cada sessió té un pany i les tessel·les s'hi serialitzen. Hi ha una prova de regressió amb 4 fils.
 
 ## 9. Configuració
 

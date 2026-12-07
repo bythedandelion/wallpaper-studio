@@ -36,6 +36,13 @@ def test_hidden_color_of_transparent_pixels_is_ignored():
     assert metrics.psnr(a, b) == float("inf")
 
 
+def test_color_drift():
+    a = gradient(64, 32)
+    assert metrics.color_drift(a, a) == 0.0
+    shifted = Image.fromarray(np.clip(np.asarray(a, np.int16) + [0, 0, 10], 0, 255).astype(np.uint8))
+    assert 9 <= metrics.color_drift(a, shifted) <= 10
+
+
 def test_overshoot_detects_halo():
     ref = Image.new("L", (40, 40), 100)
     halo = np.full((40, 40), 100, np.uint8)

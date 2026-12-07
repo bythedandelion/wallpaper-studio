@@ -1,0 +1,35 @@
+{
+  "nota": "Pesos baixats de les releases oficials de xinntao/Real-ESRGAN. No hi ha cap SHA-256 oficial publicat: els hashes es van registrar en baixar els fitxers (trust on first use). Les mides coincideixen amb les que declara l'API de releases de GitHub.",
+  "data_baixada": "2026-12-07",
+  "llicencia_codi": "BSD-3-Clause (repositori Real-ESRGAN). La llicència dels pesos no s'indica explícitament.",
+  "fitxers": {
+    "realesr-general-x4v3.pth": {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+      "bytes": 4885111,
+      "sha256": "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292"
+    },
+    "RealESRGAN_x4plus.pth": {
+      "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+      "bytes": 67040989,
+      "sha256": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"
+    }
+  },
+  "onnx": {
+    "realesr-general-x4v3.onnx": {
+      "origen": "realesr-general-x4v3.pth",
+      "arquitectura": "SRVGGNetCompact",
+      "opset": 17,
+      "torch": "2.15.0+cpu",
+      "bytes": 4866396,
+      "sha256": "3439a9e4cd26c4cdfff28f82f00411a7a4f06e7f72a1efdc664479f1e2bf0690"
+    },
+    "realesrgan-x4plus.onnx": {
+      "origen": "RealESRGAN_x4plus.pth",
+      "arquitectura": "RRDBNet",
+      "opset": 17,
+      "torch": "2.15.0+cpu",
+      "bytes": 67051618,
+      "sha256": "26ce9e38c9fff083ed6da886c35e8c5d594058c533617876506ac765eb10e5ca"
+    }
+  }
+}

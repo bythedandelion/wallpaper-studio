@@ -69,11 +69,28 @@ def register(engine: Engine) -> None:
     _REGISTRY[engine.id] = engine
 
 
+_optional_loaded = False
+
+
+def load_optional() -> None:
+    """Registra els motors opcionals (neuronals) si els seus models són presents. No importa
+    onnxruntime: això només passa quan es consulta la disponibilitat o s'usa el motor."""
+    global _optional_loaded
+    if _optional_loaded:
+        return
+    _optional_loaded = True
+    from . import neural  # noqa: PLC0415
+
+    neural.register_available_models()
+
+
 def all_engines(exportable_only: bool = False) -> list[Engine]:
+    load_optional()
     return [e for e in _REGISTRY.values() if e.exportable or not exportable_only]
 
 
 def get(engine_id: str) -> Engine:
+    load_optional()
     eng = _REGISTRY.get(engine_id)
     if eng is None:
         raise errors.WSError(errors.ENGINE_UNAVAILABLE, f"Motor desconegut: {engine_id}")

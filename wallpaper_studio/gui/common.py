@@ -108,6 +108,15 @@ class Task(QThread):
         except Exception as e:  # visible, no amagat
             self.failed.emit("UNEXPECTED", f"Error inesperat: {e!r}\n\n{traceback.format_exc(limit=3)}")
 
+    def delete_when_done(self, forget: Callable[["Task"], None]) -> None:
+        """En acabar, `forget(self)` treu la referència que en guarda el propietari i després
+        s'allibera l'objecte C++. Sense aquest ordre, una referència vella apunta a un objecte
+        esborrat i `isRunning()` llança RuntimeError."""
+        def done() -> None:
+            forget(self)
+            self.deleteLater()
+        self.finished.connect(done)
+
 
 def to_display_srgb(img: Image.Image, icc: bytes | None) -> Image.Image:
     """Per mostrar en pantalla: si la imatge porta un perfil no sRGB (política «conservar»),

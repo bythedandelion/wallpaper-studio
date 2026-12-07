@@ -18,6 +18,19 @@ def _isolated_config(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("WALLPAPER_STUDIO_CONFIG_DIR", str(tmp_path_factory.mktemp("cfg")))
 
 
+@pytest.fixture(autouse=True)
+def _isolated_engine_registry():
+    """El registre de motors és global i els opcionals es carreguen un sol cop. Una prova que
+    redirigeix la carpeta de models no ha de deixar el registre buit per a les següents."""
+    from wallpaper_studio import engines
+
+    saved, loaded = dict(engines._REGISTRY), engines._optional_loaded
+    yield
+    engines._REGISTRY.clear()
+    engines._REGISTRY.update(saved)
+    engines._optional_loaded = loaded
+
+
 def gradient(w: int, h: int, mode: str = "RGB") -> Image.Image:
     x = np.linspace(0, 255, w, dtype=np.float32)[None, :].repeat(h, 0)
     y = np.linspace(0, 255, h, dtype=np.float32)[:, None].repeat(w, 1)

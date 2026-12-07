@@ -5,7 +5,7 @@ import pytest
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 
 from conftest import gradient
-from wallpaper_studio import fsutil
+from wallpaper_studio import engines, fsutil
 from wallpaper_studio.batch import Outcome
 from wallpaper_studio.geometry import FitMode
 from wallpaper_studio.gui.app import MainWindow
@@ -108,6 +108,23 @@ def test_compare_renders_both_panes(qtbot, win, src_dir):
     assert win.compare.b.view.horizontalScrollBar().value() == 700
 
 
+def test_rerender_after_finished_task(qtbot, win, src_dir):
+    """Regressió: la tasca acabada s'alliberava (deleteLater) però en quedava la referència;
+    el render següent cridava isRunning() sobre un objecte esborrat."""
+    gradient(1280, 720).save(src_dir / "a.png")
+    _inventory(qtbot, win, src_dir)
+    win.library.table.selectRow(0)
+    win.tabs.setCurrentWidget(win.compare)
+    qtbot.waitUntil(lambda: not win.compare.b.view.item.pixmap().isNull(), timeout=20_000)
+    qtbot.waitUntil(lambda: not win.compare._tasks, timeout=20_000)  # referències alliberades
+    combo = win.compare.b.combo
+    other = "bicubic" if combo.currentData() != "bicubic" else "lanczos"
+    combo.setCurrentIndex(combo.findData(other))
+    label = engines.get(other).label
+    qtbot.waitUntil(lambda: f"<b>{label}</b>" in win.compare.b.info.text(), timeout=20_000)
+    qtbot.waitUntil(lambda: not win.compare._tasks, timeout=20_000)
+
+
 def test_output_same_as_source_blocks_start(qtbot, win, src_dir):
     gradient(1920, 1080).save(src_dir / "a.png")
     _inventory(qtbot, win, src_dir)
@@ -116,3 +133,24 @@ def test_output_same_as_source_blocks_start(qtbot, win, src_dir):
     win.queue.set_out_dir(src_dir)
     assert not win.queue.btn_start.isEnabled()
     assert "coincideix" in win.queue.lbl_out_warn.text()
+
+
+def _neural_ok():
+    from wallpaper_studio import neural
+    return neural.OnnxSREngine("realesr-general-x4v3", "dml").availability()
+
+
+@pytest.mark.skipif(not _neural_ok()[0], reason=f"motor neuronal no disponible: {_neural_ok()[1]}")
+def test_compare_labels_neural_reconstruction(qtbot, win, src_dir):
+    gradient(640, 360).save(src_dir / "a.png")
+    _inventory(qtbot, win, src_dir)
+    win.library.table.selectRow(0)
+    win.tabs.setCurrentWidget(win.compare)
+    combo = win.compare.b.combo
+    combo.setCurrentIndex(combo.findData("realesr-general-x4v3-dml"))
+    try:
+        qtbot.waitUntil(lambda: "SÍ" in win.compare.b.info.text(), timeout=60_000)
+    except Exception:
+        pytest.fail(f"text de la vista: {win.compare.b.info.text()!r}")
+    assert "reconstrucció estimada" in win.compare.b.info.text()
+    assert "NEURONAL" in combo.currentText()

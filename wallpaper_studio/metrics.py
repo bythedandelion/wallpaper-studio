@@ -54,6 +54,14 @@ def ssim(ref: Image.Image, test: Image.Image) -> float:
     return float(m.mean())
 
 
+def color_drift(ref: Image.Image, test: Image.Image) -> float:
+    """Desplaçament global de color: màxim, entre R, G i B, de la diferència de mitjanes (en
+    nivells de 0 a 255). Un remostreig fidel gairebé no mou la mitjana; un canvi de to o saturació sí."""
+    a = np.asarray(flatten(ref), dtype=np.float64).reshape(-1, 3).mean(0)
+    b = np.asarray(flatten(test), dtype=np.float64).reshape(-1, 3).mean(0)
+    return float(np.abs(a - b).max())
+
+
 def overshoot(ref: Image.Image, test: Image.Image, radius: int = 2) -> float:
     """Fracció de píxels on la luma surt del rang [mín, màx] local de la referència (±radius) en
     més de 4 nivells: indicador simple de halos/ringing. 0 = cap sobreoscil·lació."""

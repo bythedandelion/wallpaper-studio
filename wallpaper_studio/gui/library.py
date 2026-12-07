@@ -464,7 +464,7 @@ class LibraryTab(QWidget):
         task = Task(lambda _p, _c: (rel, pil_to_qimage(load_preview(path, 1024))), self)
         task.succeeded.connect(self._on_preview)
         task.failed.connect(lambda _c, m: self.preview.set_image(None, None, m))
-        task.finished.connect(task.deleteLater)
+        task.delete_when_done(lambda t: self.preview_task is t and setattr(self, "preview_task", None))
         self.preview_task = task
         task.start()
 
