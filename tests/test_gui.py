@@ -181,3 +181,27 @@ def test_finished_batch_unapproves_done_and_keeps_failed(qtbot, win, src_dir, ou
     checks = {m.index(r, 1).data(): m.index(r, 0).data(Qt.ItemDataRole.CheckStateRole) for r in range(m.rowCount())}
     assert checks["bona.png"] in (Qt.CheckState.Unchecked, Qt.CheckState.Unchecked.value)
     assert checks["canviada.png"] in (Qt.CheckState.Checked, Qt.CheckState.Checked.value)
+
+
+def test_library_lists_matching_aspect_first(qtbot, win, src_dir):
+    gradient(1600, 1200).save(src_dir / "a quatre-terços.png")  # cal decidir
+    gradient(1920, 1080).save(src_dir / "b setze-novens.png")  # coincideix
+    (src_dir / "c malmesa.png").write_bytes(b"no es una imatge")  # no apta
+    gradient(1000, 1000).save(src_dir / "d quadrada.png")  # cal decidir
+    gradient(3840, 2160).save(src_dir / "e uhd.png")  # coincideix
+    _inventory(qtbot, win, src_dir)
+    m = win.library.model
+    order = [m.index(r, 1).data() for r in range(m.rowCount())]
+    assert order == ["b setze-novens.png", "e uhd.png", "a quatre-terços.png", "d quadrada.png", "c malmesa.png"]
+    # seleccionar per posició ha de correspondre a les imatges que es veuen a cada fila
+    win.library.table.setFocus()
+    win.library.table.selectRow(2)
+    assert [i.rel_path for i in win.library.selected_items()] == ["a quatre-terços.png"]
+    assert win.state.current == "a quatre-terços.png"
+    win.library.table.clearSelection()
+    for r in (2, 3):
+        win.library.table.selectionModel().select(
+            m.index(r, 0), win.library.table.selectionModel().SelectionFlag.Select
+            | win.library.table.selectionModel().SelectionFlag.Rows)
+    qtbot.keyClick(win.library.table, Qt.Key.Key_Space)
+    assert sorted(i.rel_path for i in win.state.approved_items()) == ["a quatre-terços.png", "d quadrada.png"]

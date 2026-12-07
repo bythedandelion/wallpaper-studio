@@ -33,7 +33,7 @@ No hi havia cap carpeta de projecte oberta: el projecte es crea en una carpeta p
 | Pillow | 13.0.0 (oct. 2026) | MIT-CMU | Descodificació, remostreig, LittleCMS (ICC) | Roda cp314 win_amd64; `littlecms2`, `webp` i `jpg` actius al PC |
 | numpy | 2.5.5 | BSD-3 i altres | 16 bits, mètriques | Roda cp314 |
 | PySide6-Essentials | 6.12.1 (des. 2026) | LGPL-3.0 / GPL | GUI Qt oficial; roda abi3 (≥ cp310) compatible amb 3.14 | Importa Qt 6.12.1 i s'ha executat amb la plataforma `windows` nativa |
-| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 312 proves a `C:\WallpaperStudio`: 311 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador). Sense el motor neuronal, les proves que el necessiten s'ometen indicant el motiu |
+| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 313 proves a `C:\WallpaperStudio`: 312 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador). Sense el motor neuronal, les proves que el necessiten s'ometen indicant el motiu |
 
 Mida instal·lada del `.venv`: ~310 MB. Només s'ha instal·lat `PySide6-Essentials` (no `PySide6` complet amb *Addons*) per reduir la mida: no calen ni WebEngine ni 3D.
 

@@ -23,16 +23,41 @@ class InventoryModel(QAbstractTableModel):
     def __init__(self, state: AppState) -> None:
         super().__init__()
         self.state = state
+        self._order: list = []
         state.inventory_changed.connect(self._reset)
         state.decisions_changed.connect(self._refresh)
-        state.settings_changed.connect(self._refresh)
+        state.settings_changed.connect(self._on_settings)
+
+    def _sorted(self) -> list:
+        """Primer les que ja coincideixen amb la proporció de destinació (no cal decidir res),
+        després les que necessiten Retall/Marges i al final les no aptes. Dins de cada grup,
+        l'ordre de l'inventari. L'ordre només depèn de la proporció, no de les decisions, perquè
+        les files no es moguin mentre se seleccionen."""
+        items = self.state.inventory.items if self.state.inventory else []
+
+        def group(it) -> int:
+            if not it.ok:
+                return 2
+            return 1 if self.state.needs_composition(it) else 0
+
+        return sorted(items, key=group)  # sorted és estable
 
     def _items(self):
-        return self.state.inventory.items if self.state.inventory else []
+        return self._order
+
+    def item_at(self, row: int):
+        return self._order[row] if 0 <= row < len(self._order) else None
 
     def _reset(self) -> None:
         self.beginResetModel()
+        self._order = self._sorted()
         self.endResetModel()
+
+    def _on_settings(self) -> None:
+        if self._sorted() != self._order:  # ha canviat la mida de destinació
+            self._reset()
+        else:
+            self._refresh()
 
     def _refresh(self) -> None:
         if self.rowCount():
@@ -356,12 +381,10 @@ class LibraryTab(QWidget):
     # ---------- selecció i composició
     def selected_items(self):
         rows = sorted({i.row() for i in self.table.selectionModel().selectedRows()})
-        items = self.state.inventory.items if self.state.inventory else []
-        return [items[r] for r in rows]
+        return [it for it in (self.model.item_at(r) for r in rows) if it is not None]
 
     def _on_current(self, cur: QModelIndex, _prev) -> None:
-        items = self.state.inventory.items if self.state.inventory else []
-        it = items[cur.row()] if cur.isValid() and cur.row() < len(items) else None
+        it = self.model.item_at(cur.row()) if cur.isValid() else None
         self.state.set_current(it.rel_path if it else None)
         self._sync_controls()
         self._load_preview(it)
