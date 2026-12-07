@@ -98,21 +98,24 @@ def render_loaded(loaded: LoadedImage, opts: RenderOptions, cancel: threading.Ev
         warnings.append(
             f"Ampliació ×{plan.scale:.2f}: la mida de sortida no implica resolució nativa ni detall recuperat."
         )
+    chosen = engine.select(plan) if hasattr(engine, "select") else engine  # mode mixt: es resol per imatge
     check_cancel(cancel)
     te = time.perf_counter()
     try:
-        content = engine.render(loaded.image, plan, cancel)
+        content = chosen.render(loaded.image, plan, cancel)
     except errors.WSError:
         raise
     except MemoryError as e:
         raise errors.WSError(errors.ENGINE_FAILED, "Memòria insuficient per processar la imatge.") from e
     except Exception as e:
-        raise errors.WSError(errors.ENGINE_FAILED, f"El motor «{engine.label}» ha fallat.", repr(e)) from e
+        raise errors.WSError(errors.ENGINE_FAILED, f"El motor «{chosen.label}» ha fallat.", repr(e)) from e
     engine_s = time.perf_counter() - te
     if content.size != plan.content_size:
         raise errors.WSError(errors.ENGINE_FAILED, "El motor ha retornat una mida inesperada.", f"{content.size}")
     check_cancel(cancel)
-    params = dict(engine.params())
+    params = dict(chosen.params())
+    if chosen is not engine:
+        params["mode_mixt"] = engine.id
     if opts.sharpen is not None:
         sh = opts.sharpen.validated()
         content = _apply_sharpen(content, sh)
@@ -129,9 +132,9 @@ def render_loaded(loaded: LoadedImage, opts: RenderOptions, cancel: threading.Ev
         image=out,
         icc=loaded.icc_out,
         plan=plan,
-        engine_id=engine.id,
-        engine_label=engine.label,
-        neural=engine.neural,
+        engine_id=chosen.id,
+        engine_label=chosen.label + (" (mode mixt)" if chosen is not engine else ""),
+        neural=chosen.neural,
         engine_seconds=engine_s,
         total_seconds=time.perf_counter() - t0,
         params=params,

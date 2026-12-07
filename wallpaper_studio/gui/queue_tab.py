@@ -120,7 +120,7 @@ class QueueTab(QWidget):
 
     # ---------- cua
     def refresh(self) -> None:
-        if self.task and self.task.isRunning():
+        if (self.task and self.task.isRunning()) or getattr(self, "_keep_results", False):
             return
         s = self.state.settings
         tw, th = self.state.target()
@@ -229,10 +229,23 @@ class QueueTab(QWidget):
             if res.rel_path in self._row:
                 self._fill_row(self._row[res.rel_path], res)
         self.table.resizeColumnsToContents()
+        # Les completades es desaproven; les que han fallat o han quedat pendents continuen
+        # aprovades, de manera que tornar a prémer «Inicia el lot…» només les reprocessa.
+        for res in summary.results:
+            if res.outcome is Outcome.DONE:
+                self.state.decision(res.rel_path).approved = False
+        self._keep_results = True  # el refresc següent no esborra la taula de resultats
+        try:
+            self.state.decisions_changed.emit()
+        finally:
+            self._keep_results = False
         rep = summary.report_paths[0].name if summary.report_paths else "—"
+        left = summary.count(Outcome.FAILED) + summary.count(Outcome.PENDING)
+        retry = (f" Les {left} no completades continuen aprovades: canvia el motor si cal i torna a iniciar el lot."
+                 if left else "")
         self.lbl_status.setText(
             f"<b>{summary.status_label}</b>: {summary.count(Outcome.DONE)} completades, "
-            f"{summary.count(Outcome.FAILED)} amb error, {summary.count(Outcome.PENDING)} pendents. Informe: {rep}")
+            f"{summary.count(Outcome.FAILED)} amb error, {summary.count(Outcome.PENDING)} pendents. Informe: {rep}.{retry}")
 
     def _on_failed(self, code: str, msg: str) -> None:
         self.lbl_status.setText(f"<span style='color:#ff8a80'>El lot no s'ha pogut executar: {msg}</span>")

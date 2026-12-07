@@ -96,6 +96,7 @@ def _run_one(job: Job, cfg: BatchConfig, cancel: threading.Event) -> JobResult:
             raise errors.WSError(errors.CANCELLED, "Operació cancel·lada.")
         info = export_png(rr, cfg.out_dir, output_name(src.stem, rr.image.size, rr.engine_id))
         res.outcome = Outcome.DONE
+        res.engine_id = rr.engine_id  # motor usat realment (en mode mixt pot ser Lanczos)
         res.out_size, res.out_name = info.size, info.path.name
         res.neural, res.params, res.warnings = rr.neural, rr.params, rr.warnings
         res.composition = rr.plan.describe()

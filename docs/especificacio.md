@@ -4,7 +4,7 @@
 
 ## 1. Objectiu i abast
 
-Crear una aplicació local per revisar i millorar fotografies, paisatges, captures de videojocs, art abstracte i il·lustracions no explícites adequades. Ha de permetre comparar mètodes de redimensionament i restauració, exportar fons de pantalla i conservar els originals. L'eina no es planteja com una manera d'eludir restriccions de generació o edició de contingut, ni per processar representacions sexualitzades de menors o personatges originalment menors. Utilitzar únicament imatges pròpies o autoritzades i apropiades per a aquest ús.
+Crear una aplicació local per revisar i millorar fotografies, paisatges, captures de videojocs, art abstracte i il·lustracions, incloses les explicites o suggerents de personatges adults. Ha de permetre comparar mètodes de redimensionament i restauració, exportar fons de pantalla i conservar els originals. 
 
 La prioritat és la fidelitat visual, no el nombre de píxels ni l'agudesa aparent. No prometre que una ampliació sigui resolució nativa, que recuperi informació perduda o que una reconstrucció neuronal sigui una representació fidel de detalls desconeguts.
 

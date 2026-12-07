@@ -33,7 +33,7 @@ No hi havia cap carpeta de projecte oberta: el projecte es crea en una carpeta p
 | Pillow | 13.0.0 (oct. 2026) | MIT-CMU | Descodificació, remostreig, LittleCMS (ICC) | Roda cp314 win_amd64; `littlecms2`, `webp` i `jpg` actius al PC |
 | numpy | 2.5.5 | BSD-3 i altres | 16 bits, mètriques | Roda cp314 |
 | PySide6-Essentials | 6.12.1 (des. 2026) | LGPL-3.0 / GPL | GUI Qt oficial; roda abi3 (≥ cp310) compatible amb 3.14 | Importa Qt 6.12.1 i s'ha executat amb la plataforma `windows` nativa |
-| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 308 proves. Amb el motor neuronal (ruta curta): 307 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador). Sense (ruta llarga): 299 passades, 9 omeses amb el motiu |
+| pytest / pytest-qt | 9.2.0 / 4.5.0 | MIT | Proves | 312 proves a `C:\WallpaperStudio`: 311 passades, 1 omesa (enllaços simbòlics: requereix el mode desenvolupador). Sense el motor neuronal, les proves que el necessiten s'ometen indicant el motiu |
 
 Mida instal·lada del `.venv`: ~310 MB. Només s'ha instal·lat `PySide6-Essentials` (no `PySide6` complet amb *Addons*) per reduir la mida: no calen ni WebEngine ni 3D.
 
@@ -109,6 +109,8 @@ Estat: **incorporat com a component opcional** (autorització de l'usuari, 2026-
 - **Pipeline**: retall enter que cobreix la zona → ×4 per tessel·les de 256 px amb 16 px de solapament (cancel·lable entre tessel·les) → un sol Lanczos fins a la mida final. L'alfa no passa pel model. És un segon remostreig, inevitable i declarat. Límit: 160 MP ampliats.
 - **Només ampliacions**: en una reducció, el motor neuronal retorna un error explícit.
 - **Limitació descoberta**: les DLL d'ONNX Runtime (i de `ml_dtypes`) no es carreguen des de rutes de més de 260 caràcters. El projecte ha d'estar en una ruta curta. No s'ha activat `LongPathsEnabled` (és una configuració del sistema).
+- **Mode mixt** (`MixedEngine`, id `mixt-<motor>`): el motor neuronal on el pla és una ampliació i Lanczos a la resta. El motor es resol per imatge a `render_loaded`. El resultat porta el motor real (`engine_id`, `neural`, nom del fitxer) i `params.mode_mixt` amb el mode triat. La disponibilitat és la del motor neuronal: si no hi és, el lot no comença. Per això no és un canvi silenciós de backend.
+- **Reintent de lots**: en acabar un lot, la GUI desaprova les completades i manté aprovades les fallides i les pendents. El següent «Inicia el lot…» només processa aquestes.
 - **Concurrència**: dues crides `Run()` simultànies a la mateixa sessió DirectML fan caure el procés (corrupció del heap, `0xc0000374`). Passava quan les dues vistes del comparador feien servir el mateix motor. Ara cada sessió té un pany i les tessel·les s'hi serialitzen. Hi ha una prova de regressió amb 4 fils.
 
 ## 9. Configuració

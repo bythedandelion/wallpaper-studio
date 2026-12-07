@@ -204,5 +204,7 @@ def register_available_models() -> list[str]:
             for dev in DEVICES:
                 eng = OnnxSREngine(model, dev)
                 engines.register(eng)
-                ids.append(eng.id)
+                mixed = engines.MixedEngine(eng)
+                engines.register(mixed)
+                ids += [eng.id, mixed.id]
     return ids

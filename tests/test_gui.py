@@ -154,3 +154,30 @@ def test_compare_labels_neural_reconstruction(qtbot, win, src_dir):
         pytest.fail(f"text de la vista: {win.compare.b.info.text()!r}")
     assert "reconstrucció estimada" in win.compare.b.info.text()
     assert "NEURONAL" in combo.currentText()
+
+
+def test_finished_batch_unapproves_done_and_keeps_failed(qtbot, win, src_dir, out_dir):
+    gradient(1920, 1080).save(src_dir / "bona.png")
+    gradient(1920, 1080).save(src_dir / "canviada.png")
+    _inventory(qtbot, win, src_dir)
+    for it in win.state.inventory.items:
+        win.state.decision(it.rel_path).approved = True
+    win.state.decisions_changed.emit()
+    gradient(1920, 1080, "RGBA").save(src_dir / "canviada.png")  # canvia després de l'inventari: fallarà
+    win.queue.set_out_dir(out_dir)
+    win.queue.confirm = False
+    win.queue.start()
+    qtbot.waitUntil(lambda: win.queue.summary is not None and not win.queue.task.isRunning(), timeout=30_000)
+    assert not win.state.decision("bona.png").approved
+    assert win.state.decision("canviada.png").approved
+    assert [i.rel_path for i in win.state.approved_items()] == ["canviada.png"]
+    # la taula de resultats es manté (no s'ha substituït per la cua nova)
+    states = {win.queue.table.item(r, 0).text(): win.queue.table.item(r, 2).text()
+              for r in range(win.queue.table.rowCount())}
+    assert states == {"bona.png": Outcome.DONE.value, "canviada.png": Outcome.FAILED.value}
+    assert "continuen aprovades" in win.queue.lbl_status.text()
+    # la biblioteca reflecteix el canvi a la casella
+    m = win.library.model
+    checks = {m.index(r, 1).data(): m.index(r, 0).data(Qt.ItemDataRole.CheckStateRole) for r in range(m.rowCount())}
+    assert checks["bona.png"] in (Qt.CheckState.Unchecked, Qt.CheckState.Unchecked.value)
+    assert checks["canviada.png"] in (Qt.CheckState.Checked, Qt.CheckState.Checked.value)

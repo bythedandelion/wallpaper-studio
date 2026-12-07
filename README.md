@@ -42,7 +42,7 @@ O amb doble clic a `WallpaperStudio.bat`.
 1. **Biblioteca**: «Tria la carpeta d'origen…» i després «Inventaria». Cada fitxer queda amb el format, les dimensions, la proporció, l'estat (apta / malmesa / animada / format no compatible / massa gran) i els duplicats exactes per hash. No s'esborra res.
 2. Selecciona files i aprova-les amb **Espai**. Si la proporció no coincideix amb la destinació, tria **Retall (C)** o **Marges (M)**, i ajusta la posició amb els controls lliscants. La previsualització mostra la zona que es descarta o els marges.
 3. **Comparador**: dues vistes sincronitzades a la mateixa mida de sortida. Tria un motor a cada vista: «Original (píxels sense interpolar)», Lanczos o Bicúbic, amb nitidesa opcional o sense. Zoom: **F** ajusta a la finestra (reduït, no és al píxel), **1** 100 % real (1 píxel d'imatge = 1 píxel de pantalla, també amb escalat de Windows), **2/4/8**. Arrossega per desplaçar-te: les dues vistes es mouen alhora. Sota cada vista hi ha el motor, la resolució, la durada i si hi ha reconstrucció neuronal.
-4. **Cua i resultats**: tria una carpeta de sortida diferent de la d'origen, revisa la cua i prem «Inicia el lot…». Hi ha una confirmació. Pots cancel·lar en qualsevol moment: el que no s'ha processat queda «pendent». A la carpeta de sortida es genera un informe `informe-AAAAMMDD-HHMMSS.json` / `.csv`.
+4. **Cua i resultats**: tria una carpeta de sortida diferent de la d'origen, revisa la cua i prem «Inicia el lot…». Hi ha una confirmació. Pots cancel·lar en qualsevol moment: el que no s'ha processat queda «pendent». A la carpeta de sortida es genera un informe `informe-AAAAMMDD-HHMMSS.json` / `.csv`. En acabar, les imatges completades es desmarquen a la Biblioteca. Les que han donat error o han quedat pendents continuen aprovades: per reprocessar només aquestes, canvia el motor si cal i torna a prémer «Inicia el lot…».
 5. **Configuració**: mida (QHD, Full HD, 4K o personalitzada entre 320 × 240 i 7680 × 4320), motor per defecte, política de color, color dels marges i nitidesa (desactivada per defecte).
 
 Noms de sortida: `<nom>_<amplada>x<alçada>_<motor>.png`. Si ja existeix, s'hi afegeix `_2`, `_3`… Mai no se sobreescriu.
@@ -79,7 +79,9 @@ py -3.14 -m venv C:\wsx; C:\wsx\Scripts\python.exe -m pip install torch==2.15.0 
 
 La conversió carrega els pesos amb `weights_only=True` i comprova que l'arquitectura coincideixi exactament (`strict=True`). També actualitza els hashes dels `.onnx` al manifest.
 
-Motors resultants: `realesr-general-x4v3` (petit) i `realesrgan-x4plus` (gran), cadascun amb CPU o GPU DirectML. Cada dispositiu és un motor diferent: mai no es canvia de dispositiu sense avisar. A DirectML el fallback a CPU està desactivat. El motor neuronal només s'aplica quan cal ampliar.
+Motors resultants: `realesr-general-x4v3` (petit) i `realesrgan-x4plus` (gran), cadascun amb CPU o GPU DirectML. Cada dispositiu és un motor diferent: mai no es canvia de dispositiu sense avisar. A DirectML el fallback a CPU està desactivat. El motor neuronal només s'aplica quan cal ampliar: en una reducció dona error.
+
+Per a lots amb imatges de mides diferents hi ha el **mode mixt** («… per ampliar · Lanczos per reduir»). Fa servir el motor neuronal a les imatges que cal ampliar i Lanczos a les que cal reduir o només retallar. S'ha de triar explícitament. Cada imatge indica el motor que s'hi ha fet servir: al nom del fitxer, a la columna `engine_id` de l'informe i, al comparador, amb «(mode mixt)». Si el motor neuronal no està disponible, el mode mixt tampoc: no passa a Lanczos sense avisar.
 
 Desinstal·lació del motor:
 
@@ -121,7 +123,7 @@ Fitxer: `%LOCALAPPDATA%\WallpaperStudio\config.json`. Només hi ha preferències
   "settings": {
     "target_key": "qhd",            // qhd | fhd | uhd | custom
     "custom_width": 2560, "custom_height": 1440,
-    "engine_id": "lanczos",          // lanczos | bicubic
+    "engine_id": "lanczos",          // lanczos | bicubic | un motor neuronal instal·lat, p. ex. mixt-realesr-general-x4v3-dml
     "color_policy": "srgb",          // srgb | preserve
     "pad_color": "#000000",
     "sharpen_enabled": false,

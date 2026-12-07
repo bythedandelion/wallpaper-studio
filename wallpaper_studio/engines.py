@@ -61,6 +61,33 @@ ORIGINAL_VIEW = PillowEngine(
     "original", "Original (píxels sense interpolar)", Image.Resampling.NEAREST, exportable=False
 )
 
+class MixedEngine:
+    """Mode mixt, triat explícitament per l'usuari: `upscaler` (neuronal) on cal ampliar i
+    `downscaler` (Lanczos) on cal reduir o només retallar. No és un canvi silenciós: el
+    resultat de cada imatge registra el motor que s'hi ha fet servir realment. Si el motor
+    d'ampliació no està disponible, el mode mixt tampoc no ho està (no hi ha fallback)."""
+
+    exportable = True
+
+    def __init__(self, upscaler: Engine, downscaler: Engine = LANCZOS) -> None:
+        self.upscaler, self.downscaler = upscaler, downscaler
+        self.id = f"mixt-{upscaler.id}"
+        self.label = f"{upscaler.label} per ampliar · {downscaler.label.split(' (')[0]} per reduir"
+        self.neural = upscaler.neural
+
+    def availability(self) -> tuple[bool, str]:
+        return self.upscaler.availability()
+
+    def params(self) -> dict:
+        return {"mode": "mixt", "ampliar": self.upscaler.id, "reduir": self.downscaler.id}
+
+    def select(self, plan: Plan) -> Engine:
+        return self.upscaler if plan.resample_needed and plan.is_upscale else self.downscaler
+
+    def render(self, img: Image.Image, plan: Plan, cancel: threading.Event | None = None) -> Image.Image:
+        return self.select(plan).render(img, plan, cancel)
+
+
 _REGISTRY: dict[str, Engine] = {e.id: e for e in (LANCZOS, BICUBIC, ORIGINAL_VIEW)}
 DEFAULT_ENGINE = "lanczos"
 

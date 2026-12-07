@@ -136,3 +136,18 @@ def test_directml_concurrent_upscales_are_serialized():
         t.join()
     assert not errs
     assert all(np.array_equal(results[0], r) for r in results[1:])
+
+
+@pytest.mark.skipif(not neural.OnnxSREngine("realesr-general-x4v3", "dml").availability()[0],
+                    reason="DirectML no disponible")
+def test_mixed_mode_real_directml(src_dir, out_dir):
+    engines.load_optional()
+    gradient(640, 360).save(src_dir / "petita.png")
+    gradient(3840, 2160).save(src_dir / "gran.png")
+    inv = inventory.scan(src_dir)
+    s = run_batch([Job(i) for i in inv.items],
+                  BatchConfig(src_dir, out_dir, (2560, 1440), "mixt-realesr-general-x4v3-dml"))
+    by = {r.rel_path: r for r in s.results}
+    assert all(r.outcome is Outcome.DONE for r in s.results)
+    assert by["petita.png"].engine_id == "realesr-general-x4v3-dml" and by["petita.png"].neural
+    assert by["gran.png"].engine_id == "lanczos" and not by["gran.png"].neural

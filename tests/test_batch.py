@@ -120,3 +120,45 @@ def test_bicubic_smoke(src_dir, out_dir):
     inv = inventory.scan(src_dir)
     s = run_batch(_jobs(inv), BatchConfig(src_dir, out_dir, (1920, 1080), engine_id="bicubic"))
     assert s.results[0].out_name == "a_1920x1080_bicubic.png"
+
+
+def test_mixed_engine_uses_upscaler_only_where_needed(src_dir, out_dir):
+    """Mode mixt amb un motor «neuronal» fals (no depèn d'ONNX Runtime): amplia on cal,
+    Lanczos on cal reduir o no cal remostrejar, i cada resultat registra el motor real."""
+    from wallpaper_studio import engines
+
+    fake = engines.PillowEngine("fals-nn", "Fals neuronal", Image.Resampling.BICUBIC, neural=True)
+    mixed = engines.MixedEngine(fake)
+    engines.register(fake)
+    engines.register(mixed)
+    gradient(1280, 720).save(src_dir / "petita.png")  # cal ampliar
+    gradient(3840, 2160).save(src_dir / "gran.png")   # cal reduir
+    gradient(2560, 1440).save(src_dir / "exacta.png")  # no cal remostrejar
+    inv = inventory.scan(src_dir)
+    s = run_batch(_jobs(inv), BatchConfig(src_dir, out_dir, QHD, mixed.id))
+    by = {r.rel_path: r for r in s.results}
+    assert all(r.outcome is Outcome.DONE for r in s.results)
+    assert (by["petita.png"].engine_id, by["petita.png"].neural) == ("fals-nn", True)
+    assert (by["gran.png"].engine_id, by["gran.png"].neural) == ("lanczos", False)
+    assert by["exacta.png"].engine_id == "lanczos"
+    assert by["petita.png"].out_name.endswith("_fals-nn.png") and by["gran.png"].out_name.endswith("_lanczos.png")
+    assert by["gran.png"].params["mode_mixt"] == mixed.id
+    rep = json.loads(s.report_paths[0].read_text("utf-8"))
+    assert rep["motor"]["id"] == mixed.id
+    assert {f["rel_path"]: f["engine_id"] for f in rep["elements"]}["gran.png"] == "lanczos"
+
+
+def test_mixed_engine_unavailable_if_upscaler_unavailable(src_dir, out_dir):
+    from wallpaper_studio import engines
+
+    class Missing(engines.PillowEngine):
+        def availability(self):
+            return False, "prova"
+
+    mixed = engines.MixedEngine(Missing("absent-nn", "Absent", Image.Resampling.BICUBIC, neural=True))
+    engines.register(mixed)
+    gradient(1280, 720).save(src_dir / "a.png")
+    with pytest.raises(errors.WSError) as e:
+        run_batch(_jobs(inventory.scan(src_dir)), BatchConfig(src_dir, out_dir, QHD, mixed.id))
+    assert e.value.code == errors.ENGINE_UNAVAILABLE  # cap fallback silenciós a Lanczos
+    assert list(out_dir.iterdir()) == []
