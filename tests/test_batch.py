@@ -38,7 +38,7 @@ def test_full_batch_preserves_originals_and_outputs_are_valid(src_dir, out_dir):
     cfg = BatchConfig(src_dir, out_dir, QHD)
     s = run_batch(_jobs(inv, {"quadrada.webp": FitMode.PAD}), cfg)
     assert _hashes(src_dir) == before  # originals intactes
-    assert s.status_label == "Completat" and s.count(Outcome.DONE) == 6
+    assert s.status_label == "Completed" and s.count(Outcome.DONE) == 6
     for r in s.results:
         with Image.open(out_dir / r.out_name) as im:
             im.load()
@@ -66,7 +66,7 @@ def test_cancel_marks_rest_pending(src_dir, out_dir):
             ev.set()
 
     s = run_batch(_jobs(inv), BatchConfig(src_dir, out_dir, QHD), cancel=ev, progress=prog)
-    assert s.cancelled and s.status_label == "Cancel·lat"
+    assert s.cancelled and s.status_label == "Cancelled"
     assert s.count(Outcome.DONE) == 1 and s.count(Outcome.PENDING) == 3
     pngs = [p for p in out_dir.glob("*.png")]
     assert len(pngs) == 1
@@ -84,7 +84,7 @@ def test_errors_are_independent(src_dir, out_dir):
     assert by["bona.png"].outcome is Outcome.DONE
     assert by["sense decidir.png"].error_code == errors.NEEDS_COMPOSITION
     assert by["canviada.png"].error_code == errors.SOURCE_CHANGED
-    assert s.status_label == "Completat amb errors"
+    assert s.status_label == "Completed with errors"
 
 
 def test_rejects_unfit_items_and_bad_engine(src_dir, out_dir):

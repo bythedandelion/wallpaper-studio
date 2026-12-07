@@ -14,6 +14,7 @@ from PySide6.QtGui import QColor, QImage, QPalette
 
 from .. import config, errors
 from ..geometry import FitMode, aspect_matches
+from ..i18n import tr
 from ..imageio import SRGB_ICC_BYTES
 from ..inventory import Inventory, InventoryItem
 
@@ -102,11 +103,11 @@ class Task(QThread):
         try:
             self.succeeded.emit(self._fn(self._emit_progress, self.cancel_event))
         except errors.WSError as e:
-            self.failed.emit(e.code, e.message + (f"\n\nDetall: {e.detail}" if e.detail else ""))
+            self.failed.emit(e.code, e.message + (tr("error.detail", detail=e.detail) if e.detail else ""))
         except MemoryError:
-            self.failed.emit("MEMORY", "Memòria insuficient per completar l'operació.")
+            self.failed.emit("MEMORY", tr("error.memory"))
         except Exception as e:  # visible, no amagat
-            self.failed.emit("UNEXPECTED", f"Error inesperat: {e!r}\n\n{traceback.format_exc(limit=3)}")
+            self.failed.emit("UNEXPECTED", tr("error.unexpected", error=repr(e)) + f"\n\n{traceback.format_exc(limit=3)}")
 
     def delete_when_done(self, forget: Callable[["Task"], None]) -> None:
         """En acabar, `forget(self)` treu la referència que en guarda el propietari i després

@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import errors
+from .i18n import tr
 
 # Entrada: 120 MP cobreix càmeres de 100 MP i panoràmiques raonables.
 # Un RGBA de 120 MP ocupa ~480 MB; amb les còpies del pipeline, pic ~1,5-2 GB.
@@ -43,7 +44,7 @@ def custom_target(width: int, height: int) -> Target:
     if not (MIN_TARGET_W <= width <= MAX_TARGET_W and MIN_TARGET_H <= height <= MAX_TARGET_H):
         raise errors.WSError(
             errors.INVALID_TARGET,
-            f"La mida ha d'estar entre {MIN_TARGET_W}×{MIN_TARGET_H} i {MAX_TARGET_W}×{MAX_TARGET_H}.",
+            tr("limits.invalid_target", minw=MIN_TARGET_W, minh=MIN_TARGET_H, maxw=MAX_TARGET_W, maxh=MAX_TARGET_H),
             f"{width}x{height}",
         )
-    return Target("custom", f"Personalitzada {width} × {height}", width, height)
+    return Target("custom", tr("limits.custom", w=width, h=height), width, height)

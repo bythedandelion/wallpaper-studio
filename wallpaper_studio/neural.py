@@ -25,6 +25,7 @@ from PIL import Image
 
 from . import engines, errors
 from .geometry import Plan
+from .i18n import tr
 
 SCALE = 4
 TILE = 256          # píxels d'entrada per tessel·la
@@ -32,8 +33,8 @@ TILE_PAD = 16       # context extra a cada costat (es descarta a la sortida)
 MAX_UPSCALED_PIXELS = 160_000_000  # ~480 MB en uint8 RGB: límit de memòria explícit
 
 MODELS = {
-    "realesr-general-x4v3": ("realesr-general-x4v3.onnx", "Real-ESRGAN general x4v3 (petit)"),
-    "realesrgan-x4plus": ("realesrgan-x4plus.onnx", "Real-ESRGAN x4plus (gran)"),
+    "realesr-general-x4v3": ("realesr-general-x4v3.onnx", "neural.model.small"),
+    "realesrgan-x4plus": ("realesrgan-x4plus.onnx", "neural.model.large"),
 }
 DEVICES = {
     "cpu": ("CPUExecutionProvider", "CPU"),
@@ -62,11 +63,10 @@ def _ort():
     except ImportError as e:
         msg = str(e)
         if "demasiado largo" in msg or "too long" in msg or "206" in msg:
-            return None, ("ONNX Runtime no es pot carregar perquè la ruta del projecte és massa llarga per a Windows. "
-                          "Mou el projecte a una ruta curta (p. ex. C:\\WallpaperStudio).")
-        return None, f"ONNX Runtime no està instal·lat o no es pot carregar ({msg})."
+            return None, tr("neural.path_too_long")
+        return None, tr("neural.not_installed", msg=msg)
     except OSError as e:
-        return None, f"ONNX Runtime no es pot carregar ({e})."
+        return None, tr("neural.cant_load", msg=e)
 
 
 def _check_hash(path: Path) -> bool:
@@ -90,11 +90,13 @@ class OnnxSREngine:
     neural: bool = True
     exportable: bool = True
     id: str = field(init=False)
-    label: str = field(init=False)
 
     def __post_init__(self) -> None:
         self.id = f"{self.model}-{self.device}"
-        self.label = f"{MODELS[self.model][1]} · {DEVICES[self.device][1]}"
+
+    @property
+    def label(self) -> str:
+        return f"{tr(MODELS[self.model][1])} · {DEVICES[self.device][1]}"
 
     @property
     def path(self) -> Path:
@@ -102,14 +104,14 @@ class OnnxSREngine:
 
     def availability(self) -> tuple[bool, str]:
         if not self.path.exists():
-            return False, "model no instal·lat"
+            return False, tr("neural.model_missing")
         if not _check_hash(self.path):
-            return False, "el SHA-256 del model no coincideix amb models/MANIFEST.json"
+            return False, tr("neural.bad_hash")
         ort, why = _ort()
         if ort is None:
             return False, why
         if DEVICES[self.device][0] not in ort.get_available_providers():
-            return False, f"el proveïdor {DEVICES[self.device][0]} no és disponible en aquest equip"
+            return False, tr("neural.no_provider", provider=DEVICES[self.device][0])
         return True, ""
 
     def params(self) -> dict:
@@ -129,7 +131,7 @@ class OnnxSREngine:
                 return _sessions[key]
             ok, why = self.availability()
             if not ok:
-                raise errors.WSError(errors.ENGINE_UNAVAILABLE, f"El motor «{self.label}» no està disponible.", why)
+                raise errors.WSError(errors.ENGINE_UNAVAILABLE, tr("engine.unavailable", engine=self.label), why)
             ort, _ = _ort()
             so = ort.SessionOptions()
             so.log_severity_level = 3
@@ -140,7 +142,7 @@ class OnnxSREngine:
             try:
                 s = ort.InferenceSession(str(self.path), so, providers=[DEVICES[self.device][0]])
             except Exception as e:
-                raise errors.WSError(errors.ENGINE_FAILED, f"No s'ha pogut iniciar «{self.label}».", repr(e)) from e
+                raise errors.WSError(errors.ENGINE_FAILED, tr("neural.start_failed", engine=self.label), repr(e)) from e
             _sessions[key] = s
             _run_locks[key] = threading.Lock()
             return s
@@ -149,7 +151,7 @@ class OnnxSREngine:
         """×4 per tessel·les. Entrada RGB 8 bits; sortida RGB 8 bits."""
         w, h = rgb.size
         if w * h * SCALE * SCALE > MAX_UPSCALED_PIXELS:
-            raise errors.WSError(errors.ENGINE_FAILED, "La zona és massa gran per al motor neuronal (límit de memòria).",
+            raise errors.WSError(errors.ENGINE_FAILED, tr("neural.too_large"),
                                  f"{w}x{h}")
         sess = self._session()
         run_lock = _run_locks[(self.model, self.device)]
@@ -159,7 +161,7 @@ class OnnxSREngine:
         for ty in range(nty):
             for tx in range(ntx):
                 if cancel is not None and cancel.is_set():
-                    raise errors.WSError(errors.CANCELLED, "Operació cancel·lada.")
+                    raise errors.WSError(errors.CANCELLED, tr("error.cancelled"))
                 x0, y0 = tx * TILE, ty * TILE
                 x1, y1 = min(x0 + TILE, w), min(y0 + TILE, h)
                 px0, py0 = max(x0 - TILE_PAD, 0), max(y0 - TILE_PAD, 0)
@@ -168,7 +170,7 @@ class OnnxSREngine:
                     with run_lock:
                         y = sess.run(None, {"input": np.ascontiguousarray(src[:, :, py0:py1, px0:px1])})[0][0]
                 except Exception as e:
-                    raise errors.WSError(errors.ENGINE_FAILED, f"«{self.label}» ha fallat durant la inferència.", repr(e)) from e
+                    raise errors.WSError(errors.ENGINE_FAILED, tr("neural.inference_failed", engine=self.label), repr(e)) from e
                 cy0, cx0 = (y0 - py0) * SCALE, (x0 - px0) * SCALE
                 core = y[:, cy0:cy0 + (y1 - y0) * SCALE, cx0:cx0 + (x1 - x0) * SCALE]
                 out[y0 * SCALE:y1 * SCALE, x0 * SCALE:x1 * SCALE] = (
@@ -178,7 +180,7 @@ class OnnxSREngine:
     def render(self, img: Image.Image, plan: Plan, cancel: threading.Event | None = None) -> Image.Image:
         if not (plan.resample_needed and plan.is_upscale):
             raise errors.WSError(errors.INVALID_OPTION,
-                                 "El motor neuronal només s'aplica quan cal ampliar; tria un motor clàssic per a aquesta imatge.")
+                                 tr("neural.upscale_only"))
         cx0, cy0, cx1, cy1 = plan.crop_box
         ix0, iy0 = max(0, math.floor(cx0)), max(0, math.floor(cy0))
         ix1, iy1 = min(img.width, math.ceil(cx1)), min(img.height, math.ceil(cy1))

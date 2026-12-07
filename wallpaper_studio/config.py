@@ -10,7 +10,7 @@ import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
-from . import engines, limits
+from . import engines, i18n, limits
 from .imageio import COLOR_POLICIES
 from .pipeline import Sharpen
 
@@ -30,6 +30,7 @@ class Settings:
     sharpen_percent: int = 40
     sharpen_threshold: int = 3
     include_subfolders: bool = False
+    language: str = i18n.DEFAULT_LANGUAGE  # en | es | ca
 
     def target(self) -> limits.Target:
         if self.target_key in limits.PRESETS:
@@ -70,6 +71,8 @@ class Settings:
             s.sharpen_radius, s.sharpen_percent, s.sharpen_threshold = d.sharpen_radius, d.sharpen_percent, d.sharpen_threshold
         s.sharpen_enabled = bool(s.sharpen_enabled)
         s.include_subfolders = bool(s.include_subfolders)
+        if s.language not in i18n.LANGUAGES:
+            s.language = d.language
         return s
 
 
@@ -96,7 +99,7 @@ def load() -> tuple[Settings, str | None]:
         s = Settings(**{k: v for k, v in raw.get("settings", {}).items() if k in known})
         return s.sanitized(), None
     except Exception as e:
-        return Settings(), f"No s'ha pogut llegir la configuració ({e!r}); s'usen els valors per defecte."
+        return Settings(), i18n.tr("config.unreadable", error=repr(e))
 
 
 def save(s: Settings) -> Path:

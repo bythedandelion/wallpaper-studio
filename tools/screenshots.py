@@ -25,11 +25,13 @@ from PySide6.QtCore import QElapsedTimer, QEventLoop, QTimer  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 import testset  # noqa: E402
+from wallpaper_studio import i18n  # noqa: E402
 from wallpaper_studio.geometry import FitMode  # noqa: E402
 from wallpaper_studio.gui.app import MainWindow  # noqa: E402
 from wallpaper_studio.gui.common import STYLESHEET, dark_palette  # noqa: E402
 
 OUT = ROOT / "docs" / "img"
+i18n.set_language("ca")  # la guia (docs/GUIA.md) és en català: captures en català
 
 
 def wait(app: QApplication, cond, timeout_ms: int = 60_000) -> None:
@@ -109,10 +111,10 @@ def main() -> None:
     a, b = w.compare.a.combo, w.compare.b.combo
     a.setCurrentIndex(a.findData("lanczos"))
     nn = "realesr-general-x4v3-dml"
-    b.setCurrentIndex(b.findData(nn) if b.findData(nn) >= 0 and "no disponible" not in b.itemText(b.findData(nn))
+    b.setCurrentIndex(b.findData(nn) if b.findData(nn) >= 0 and i18n.tr("engine.unavailable_tag").strip() not in b.itemText(b.findData(nn))
                       else b.findData("bicubic"))
     wait(app, lambda: not w.compare.a.view.item.pixmap().isNull() and not w.compare.b.view.item.pixmap().isNull()
-         and "Lanczos" in w.compare.a.info.text() and "Renderitzant" not in w.compare.b.info.text())
+         and "Lanczos" in w.compare.a.info.text() and i18n.tr("compare.rendering") not in w.compare.b.info.text())
     w.compare.zoom.setCurrentIndex(w.compare.zoom.findData(2.0))
     settle(app)
     w.compare.a.view.horizontalScrollBar().setValue(1900)

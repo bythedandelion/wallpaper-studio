@@ -13,9 +13,10 @@ from PySide6.QtWidgets import (
 from .. import engines, errors
 from ..batch import BatchConfig, Job, Outcome, run_batch
 from ..export import check_output_dir
+from ..i18n import tr
 from .common import AppState, Task
 
-HEAD = ["Fitxer", "Composició", "Estat", "Sortida", "Temps", "Missatge"]
+HEAD = ["file", "composition", "status", "output", "time", "message"]
 COLORS = {Outcome.DONE: QColor(140, 220, 140), Outcome.FAILED: QColor(255, 138, 128), Outcome.PENDING: QColor(200, 200, 200)}
 
 
@@ -28,45 +29,45 @@ class QueueTab(QWidget):
         self.summary = None
         self.confirm = True  # els tests el desactiven; l'usuari sempre veu la confirmació
 
-        self.btn_out = QPushButton("Tria la carpeta de &sortida…")
+        self.btn_out = QPushButton(tr("queue.btn.out"))
         self.btn_out.clicked.connect(self.choose_out)
-        self.lbl_out = QLabel("Cap carpeta de sortida")
+        self.lbl_out = QLabel(tr("queue.no_out"))
         self.lbl_out.setProperty("role", "muted")
         self.lbl_out_warn = QLabel("")
         self.lbl_out_warn.setProperty("role", "warn")
         self.lbl_out_warn.setWordWrap(True)
         self.engine = QComboBox()
-        self.engine.setAccessibleName("Motor del lot")
+        self.engine.setAccessibleName(tr("queue.engine.accessible"))
         self._fill_engines()
         self.lbl_cfg = QLabel("")
         self.lbl_cfg.setWordWrap(True)
-        self.btn_start = QPushButton("&Inicia el lot…")
+        self.btn_start = QPushButton(tr("queue.btn.start"))
         self.btn_start.setDefault(True)
         self.btn_start.clicked.connect(self.start)
-        self.btn_cancel = QPushButton("&Cancel·la")
+        self.btn_cancel = QPushButton(tr("queue.btn.cancel"))
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(self.cancel)
-        self.btn_open = QPushButton("Obre la carpeta de sortida")
+        self.btn_open = QPushButton(tr("queue.btn.open"))
         self.btn_open.setEnabled(False)
         self.btn_open.clicked.connect(lambda: self.state.out_dir and QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.state.out_dir))))
         self.progress = QProgressBar()
         self.progress.setFormat("%v/%m")
-        self.lbl_status = QLabel("Aprova imatges a la Biblioteca per afegir-les a la cua.")
+        self.lbl_status = QLabel(tr("queue.status.empty"))
         self.lbl_status.setWordWrap(True)
 
         self.table = QTableWidget(0, len(HEAD))
-        self.table.setHorizontalHeaderLabels(HEAD)
+        self.table.setHorizontalHeaderLabels([tr(f"queue.col.{h}") for h in HEAD])
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setAccessibleName("Cua del lot")
+        self.table.setAccessibleName(tr("queue.accessible"))
 
         r1 = QHBoxLayout()
         r1.addWidget(self.btn_out)
         r1.addWidget(self.lbl_out, 1)
         r2 = QHBoxLayout()
-        r2.addWidget(QLabel("Motor:"))
+        r2.addWidget(QLabel(tr("queue.engine_label")))
         r2.addWidget(self.engine)
         r2.addWidget(self.lbl_cfg, 1)
         r3 = QHBoxLayout()
@@ -87,7 +88,8 @@ class QueueTab(QWidget):
         self.engine.clear()
         for e in engines.all_engines(exportable_only=True):
             ok, why = e.availability()
-            self.engine.addItem(e.label + (" · NEURONAL" if e.neural else "") + ("" if ok else f" (no disponible: {why})"), e.id)
+            self.engine.addItem(e.label + (tr("engine.neural_tag") if e.neural else "")
+                                + ("" if ok else tr("engine.unavailable_why", why=why)), e.id)
         self.engine.setCurrentIndex(max(0, self.engine.findData(self.state.settings.engine_id)))
 
     def _on_settings(self) -> None:
@@ -96,7 +98,7 @@ class QueueTab(QWidget):
 
     # ---------- destinació
     def choose_out(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Tria la carpeta on desar els fons de pantalla")
+        d = QFileDialog.getExistingDirectory(self, tr("queue.dialog.out"))
         if d:
             self.set_out_dir(Path(d))
 
@@ -124,9 +126,10 @@ class QueueTab(QWidget):
             return
         s = self.state.settings
         tw, th = self.state.target()
-        sharp = "nitidesa desactivada" if not s.sharpen_enabled else f"nitidesa r={s.sharpen_radius} {s.sharpen_percent}%"
-        pol = "convertir a sRGB" if s.color_policy == "srgb" else "conservar el perfil original"
-        self.lbl_cfg.setText(f"Mida {tw}×{th} · {sharp} · color: {pol} · marges {s.pad_color} · PNG")
+        sharp = (tr("queue.cfg.sharpen_off") if not s.sharpen_enabled
+                 else tr("queue.cfg.sharpen_on", r=s.sharpen_radius, p=s.sharpen_percent))
+        pol = tr("queue.cfg.srgb") if s.color_policy == "srgb" else tr("queue.cfg.preserve")
+        self.lbl_cfg.setText(tr("queue.cfg.line", w=tw, h=th, sharpen=sharp, policy=pol, pad=s.pad_color))
         items = self.state.approved_items()
         self.table.setRowCount(len(items))
         not_ready = 0
@@ -134,21 +137,25 @@ class QueueTab(QWidget):
             ready = self.state.is_ready(it)
             not_ready += not ready
             d = self.state.decision(it.rel_path)
-            comp = "Coincideix" if not self.state.needs_composition(it) else {None: "CAL DECIDIR"}.get(d.mode, d.mode.value if d.mode else "")
-            for c, v in enumerate([it.rel_path, comp, "A la cua" if ready else "Bloquejada: cal decidir composició", "", "", ""]):
+            if not self.state.needs_composition(it):
+                comp = tr("library.comp.matches")
+            else:
+                comp = d.mode.label if d.mode else tr("queue.comp.undecided")
+            state = tr("queue.state.queued") if ready else tr("queue.state.blocked")
+            for c, v in enumerate([it.rel_path, comp, state, "", "", ""]):
                 self.table.setItem(r, c, QTableWidgetItem(v))
         self.progress.setRange(0, max(1, len(items)))
         self.progress.setValue(0)
         ok_out = self._check_out()
         self.btn_start.setEnabled(bool(items) and not_ready == 0 and ok_out)
         if not items:
-            self.lbl_status.setText("Aprova imatges a la Biblioteca per afegir-les a la cua.")
+            self.lbl_status.setText(tr("queue.status.empty"))
         elif not_ready:
-            self.lbl_status.setText(f"{not_ready} imatges aprovades necessiten que triïs Retall o Marges.")
+            self.lbl_status.setText(tr("queue.status.need_mode", n=not_ready))
         elif not ok_out:
-            self.lbl_status.setText("Tria una carpeta de sortida diferent de la d'origen.")
+            self.lbl_status.setText(tr("queue.status.bad_out"))
         else:
-            self.lbl_status.setText(f"{len(items)} imatges a punt. Prem «Inicia el lot…» per confirmar-ho.")
+            self.lbl_status.setText(tr("queue.status.ready", n=len(items)))
 
     def start(self) -> None:
         items = [i for i in self.state.approved_items() if self.state.is_ready(i)]
@@ -161,20 +168,19 @@ class QueueTab(QWidget):
                               s.color_policy, s.pad_rgb(), s.sharpen())
             eng = engines.get(cfg.engine_id)
         except errors.WSError as e:
-            QMessageBox.warning(self, "No es pot iniciar", e.message + (f"\n{e.detail}" if e.detail else ""))
+            QMessageBox.warning(self, tr("queue.cannot_start"), e.message + (f"\n{e.detail}" if e.detail else ""))
             return
         if self.confirm:
-            msg = (f"Es processaran {len(items)} imatges aprovades.\n\nMotor: {eng.label}"
-                   f"{' (NEURONAL: reconstrucció estimada)' if eng.neural else ''}\n"
-                   f"Mida: {cfg.target[0]}×{cfg.target[1]} PNG\nDestinació: {cfg.out_dir}\n\n"
-                   "Els originals no es modifiquen. Vols continuar?")
-            if QMessageBox.question(self, "Confirma el lot", msg) != QMessageBox.StandardButton.Yes:
+            msg = tr("queue.confirm.text", n=len(items), engine=eng.label,
+                     neural=tr("queue.confirm.neural") if eng.neural else "",
+                     w=cfg.target[0], h=cfg.target[1], out=cfg.out_dir)
+            if QMessageBox.question(self, tr("queue.confirm.title"), msg) != QMessageBox.StandardButton.Yes:
                 return
         jobs = [Job(i, self.state.decision(i.rel_path).mode, self.state.decision(i.rel_path).anchor) for i in items]
         self._row = {j.item.rel_path: r for r, j in enumerate(jobs)}
         self.table.setRowCount(len(jobs))
         for r, j in enumerate(jobs):
-            for c, v in enumerate([j.item.rel_path, j.mode.value if j.mode else "Coincideix", "Pendent", "", "", ""]):
+            for c, v in enumerate([j.item.rel_path, j.mode.label if j.mode else tr("library.comp.matches"), tr("queue.state.pending"), "", "", ""]):
                 self.table.setItem(r, c, QTableWidgetItem(v))
         self.progress.setRange(0, len(jobs))
         self.progress.setValue(0)
@@ -184,14 +190,14 @@ class QueueTab(QWidget):
         self.task.failed.connect(self._on_failed)
         self.task.finished.connect(lambda: self._set_running(False))
         self._set_running(True)
-        self.lbl_status.setText("Processant…")
+        self.lbl_status.setText(tr("queue.processing"))
         self.task.start()
 
     def cancel(self) -> None:
         if self.task and self.task.isRunning():
             self.task.cancel()
             self.btn_cancel.setEnabled(False)
-            self.lbl_status.setText("Cancel·lant: s'acaba l'element en curs i la resta queda pendent…")
+            self.lbl_status.setText(tr("queue.cancelling"))
 
     def _set_running(self, running: bool) -> None:
         self.btn_cancel.setEnabled(running)
@@ -206,14 +212,14 @@ class QueueTab(QWidget):
         if r is None:
             return
         if res is None:
-            self.table.setItem(r, 2, QTableWidgetItem("Processant…"))
+            self.table.setItem(r, 2, QTableWidgetItem(tr("queue.processing")))
             if not (self.task and self.task.cancel_event.is_set()):
-                self.lbl_status.setText(f"Processant {i + 1}/{n}: {rel}")
+                self.lbl_status.setText(tr("queue.processing_n", i=i + 1, n=n, name=rel))
             return
         self._fill_row(r, res)
 
     def _fill_row(self, r: int, res) -> None:
-        vals = {2: res.outcome.value, 3: res.out_name, 4: f"{res.seconds:.2f} s" if res.seconds else "",
+        vals = {2: res.outcome.label, 3: res.out_name, 4: f"{res.seconds:.2f} s" if res.seconds else "",
                 5: res.error_message or " · ".join(res.warnings)}
         if res.composition:
             vals[1] = res.composition
@@ -241,11 +247,10 @@ class QueueTab(QWidget):
             self._keep_results = False
         rep = summary.report_paths[0].name if summary.report_paths else "—"
         left = summary.count(Outcome.FAILED) + summary.count(Outcome.PENDING)
-        retry = (f" Les {left} no completades continuen aprovades: canvia el motor si cal i torna a iniciar el lot."
-                 if left else "")
-        self.lbl_status.setText(
-            f"<b>{summary.status_label}</b>: {summary.count(Outcome.DONE)} completades, "
-            f"{summary.count(Outcome.FAILED)} amb error, {summary.count(Outcome.PENDING)} pendents. Informe: {rep}.{retry}")
+        retry = tr("queue.retry", n=left) if left else ""
+        self.lbl_status.setText(tr(
+            "queue.done", status=summary.status_label, done=summary.count(Outcome.DONE),
+            failed=summary.count(Outcome.FAILED), pending=summary.count(Outcome.PENDING), report=rep, retry=retry))
 
     def _on_failed(self, code: str, msg: str) -> None:
-        self.lbl_status.setText(f"<span style='color:#ff8a80'>El lot no s'ha pogut executar: {msg}</span>")
+        self.lbl_status.setText(tr("queue.failed", message=msg))

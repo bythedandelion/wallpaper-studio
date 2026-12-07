@@ -7,6 +7,7 @@ import stat
 from pathlib import Path
 
 from . import errors
+from .i18n import tr
 
 _REPARSE = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
 
@@ -51,4 +52,4 @@ def is_within(child: Path, root: Path) -> bool:
 
 def ensure_inside(path: Path, root: Path) -> None:
     if is_link_like(path) or not is_within(path, root):
-        raise errors.WSError(errors.PATH_OUTSIDE_ROOT, "El fitxer és fora de la carpeta autoritzada o és un enllaç.")
+        raise errors.WSError(errors.PATH_OUTSIDE_ROOT, tr("fsutil.outside_root"))

@@ -19,6 +19,16 @@ def _isolated_config(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _english_ui():
+    """Els tests comproven textos en anglès, l'idioma per defecte. L'idioma és global."""
+    from wallpaper_studio import i18n
+
+    i18n.set_language(i18n.DEFAULT_LANGUAGE)
+    yield
+    i18n.set_language(i18n.DEFAULT_LANGUAGE)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_engine_registry():
     """El registre de motors és global i els opcionals es carreguen un sol cop. Una prova que
     redirigeix la carpeta de models no ha de deixar el registre buit per a les següents."""

@@ -47,7 +47,7 @@ def test_inventory_approve_and_batch(qtbot, win, src_dir, out_dir):
     win.queue.start()
     qtbot.waitUntil(lambda: win.queue.summary is not None, timeout=30_000)
     assert win.queue.summary.count(Outcome.DONE) == 2
-    assert "Completat" in win.queue.lbl_status.text()
+    assert "Completed" in win.queue.lbl_status.text()
     assert {p.name: fsutil.sha256_file(p) for p in src_dir.iterdir()} == before
 
 
@@ -82,7 +82,7 @@ def test_gui_stays_responsive_and_cancel_is_reported(qtbot, win, src_dir, out_di
     qtbot.waitUntil(lambda: win.queue.summary is not None, timeout=60_000)
     timer.stop()
     s = win.queue.summary
-    assert s.cancelled and "Cancel·lat" in win.queue.lbl_status.text()
+    assert s.cancelled and "Cancelled" in win.queue.lbl_status.text()
     assert s.count(Outcome.PENDING) >= 1 and s.count(Outcome.DONE) >= 2
     assert len(list(out_dir.glob("*.png"))) == s.count(Outcome.DONE)
     # el fil de la interfície continua atenent esdeveniments mentre es processa
@@ -97,7 +97,7 @@ def test_compare_renders_both_panes(qtbot, win, src_dir):
     qtbot.waitUntil(lambda: not win.compare.a.view.item.pixmap().isNull()
                     and not win.compare.b.view.item.pixmap().isNull(), timeout=20_000)
     assert win.compare.a.view.item.pixmap().width() == 2560
-    assert "Reconstrucció neuronal: No" in win.compare.b.info.text()
+    assert "Neural reconstruction: No" in win.compare.b.info.text()
     win.compare.zoom.setCurrentIndex(1)  # 100 %
     dpr = win.compare.a.view.devicePixelRatioF()
     assert abs(win.compare.a.view.transform().m11() - 1 / dpr) < 1e-9
@@ -132,7 +132,7 @@ def test_output_same_as_source_blocks_start(qtbot, win, src_dir):
     win.state.decisions_changed.emit()
     win.queue.set_out_dir(src_dir)
     assert not win.queue.btn_start.isEnabled()
-    assert "coincideix" in win.queue.lbl_out_warn.text()
+    assert "same as the source" in win.queue.lbl_out_warn.text()
 
 
 def _neural_ok():
@@ -149,11 +149,11 @@ def test_compare_labels_neural_reconstruction(qtbot, win, src_dir):
     combo = win.compare.b.combo
     combo.setCurrentIndex(combo.findData("realesr-general-x4v3-dml"))
     try:
-        qtbot.waitUntil(lambda: "SÍ" in win.compare.b.info.text(), timeout=60_000)
+        qtbot.waitUntil(lambda: "YES" in win.compare.b.info.text(), timeout=60_000)
     except Exception:
         pytest.fail(f"text de la vista: {win.compare.b.info.text()!r}")
-    assert "reconstrucció estimada" in win.compare.b.info.text()
-    assert "NEURONAL" in combo.currentText()
+    assert "estimated reconstruction" in win.compare.b.info.text()
+    assert "NEURAL" in combo.currentText()
 
 
 def test_finished_batch_unapproves_done_and_keeps_failed(qtbot, win, src_dir, out_dir):
@@ -174,8 +174,8 @@ def test_finished_batch_unapproves_done_and_keeps_failed(qtbot, win, src_dir, ou
     # la taula de resultats es manté (no s'ha substituït per la cua nova)
     states = {win.queue.table.item(r, 0).text(): win.queue.table.item(r, 2).text()
               for r in range(win.queue.table.rowCount())}
-    assert states == {"bona.png": Outcome.DONE.value, "canviada.png": Outcome.FAILED.value}
-    assert "continuen aprovades" in win.queue.lbl_status.text()
+    assert states == {"bona.png": Outcome.DONE.label, "canviada.png": Outcome.FAILED.label}
+    assert "still approved" in win.queue.lbl_status.text()
     # la biblioteca reflecteix el canvi a la casella
     m = win.library.model
     checks = {m.index(r, 1).data(): m.index(r, 0).data(Qt.ItemDataRole.CheckStateRole) for r in range(m.rowCount())}
@@ -234,12 +234,12 @@ def test_duplicates_tab_scan_guard_and_delete(qtbot, win, src_dir, tmp_path):
     items["c editada.png"].setCheckState(0, Qt.CheckState.Checked)
     items["a gran.png"].setCheckState(0, Qt.CheckState.Checked)
     assert items["a gran.png"].checkState(0) == Qt.CheckState.Unchecked
-    assert "com a mínim una" in tab.lbl_marked.text()
+    assert "At least one" in tab.lbl_marked.text()
     # previsualització de la seleccionada
     tab.tree.setCurrentItem(items["b petita.jpg"])
     qtbot.waitUntil(lambda: tab.pv_sel._pm is not None and tab.pv_keep._pm is not None, timeout=20_000)
     tab.delete_marked()
-    qtbot.waitUntil(lambda: not tab.task.isRunning() and "paperera" in tab.lbl_summary.text().lower(), timeout=20_000)
+    qtbot.waitUntil(lambda: not tab.task.isRunning() and "recycle bin" in tab.lbl_summary.text().lower(), timeout=20_000)
     assert sorted(p.name for p in trash_dir.iterdir()) == ["b petita.jpg", "c editada.png"]
     assert sorted(p.name for p in src_dir.iterdir()) == ["a gran.png", "d altra.png"]
     assert tab.tree.topLevelItemCount() == 0  # el grup ja no té duplicats

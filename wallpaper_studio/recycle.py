@@ -14,6 +14,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 from . import errors
+from .i18n import tr
 
 FO_DELETE = 0x0003
 FOF_SILENT = 0x0004
@@ -40,19 +41,18 @@ class _SHFILEOPSTRUCTW(ctypes.Structure):
 def check_recyclable(path: Path) -> None:
     """Llança WSError si no es pot garantir que el fitxer anirà a la paperera."""
     if sys.platform != "win32":
-        raise errors.WSError(errors.WRITE_ERROR, "La paperera només està implementada per a Windows.")
+        raise errors.WSError(errors.WRITE_ERROR, tr("recycle.windows_only"))
     p = Path(os.path.abspath(path))
     if len(str(p)) >= MAX_PATH:
-        raise errors.WSError(errors.WRITE_ERROR, "La ruta és massa llarga per enviar-la a la paperera.", str(len(str(p))))
+        raise errors.WSError(errors.WRITE_ERROR, tr("recycle.path_too_long"), str(len(str(p))))
     drive = p.drive
     if not drive or drive.startswith("\\\\"):
         raise errors.WSError(errors.WRITE_ERROR,
-                             "Només s'eliminen fitxers d'unitats locals: a la xarxa no hi ha paperera.")
+                             tr("recycle.network"))
     kind = ctypes.windll.kernel32.GetDriveTypeW(drive + "\\")
     if kind != DRIVE_FIXED:
         raise errors.WSError(errors.WRITE_ERROR,
-                             "Només s'eliminen fitxers d'unitats locals fixes: en unitats extraïbles o de xarxa "
-                             "Windows els esborraria definitivament.", f"tipus d'unitat {kind}")
+                             tr("recycle.not_fixed"), tr("recycle.drive_type", kind=kind))
 
 
 def send_to_recycle_bin(path: Path) -> None:
@@ -69,8 +69,8 @@ def send_to_recycle_bin(path: Path) -> None:
     shfo.restype = ctypes.c_int
     rc = shfo(ctypes.byref(op))
     if op.fAnyOperationsAborted:
-        raise errors.WSError(errors.CANCELLED, "Cancel·lat: el fitxer no s'ha eliminat.")
+        raise errors.WSError(errors.CANCELLED, tr("recycle.cancelled"))
     if rc != 0:
-        raise errors.WSError(errors.WRITE_ERROR, "Windows no ha pogut enviar el fitxer a la paperera.", f"codi {rc:#x}")
+        raise errors.WSError(errors.WRITE_ERROR, tr("recycle.failed"), f"{rc:#x}")
     if Path(p).exists():
-        raise errors.WSError(errors.WRITE_ERROR, "El fitxer continua al seu lloc després d'enviar-lo a la paperera.")
+        raise errors.WSError(errors.WRITE_ERROR, tr("recycle.still_there"))
