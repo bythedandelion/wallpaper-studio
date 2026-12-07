@@ -1,35 +1,35 @@
 # Wallpaper Studio
 
-Aplicació local per a Windows que converteix les teves imatges en fons de pantalla (QHD 2560 × 1440 per defecte) i neteja fotos duplicades. Compara motors de redimensionament clàssics i neuronals, i exporta PNG sense tocar mai els originals.
+A local Windows app that turns your images into wallpapers (QHD 2560 × 1440 by default) and cleans up duplicate photos. It compares classic and neural upscaling engines side by side and exports PNGs without ever touching the originals.
 
-![Comparador: Lanczos contra Real-ESRGAN a 200 %](docs/img/2-comparador.png)
+![Comparator: Lanczos vs Real-ESRGAN at 200 %](docs/img/2-comparador.png)
 
-- **Biblioteca** amb inventari, retall o marges explícits i previsualització.
-- **Comparador** de motors a 100 % real, amb les dues vistes sincronitzades: Lanczos, bicúbic i, opcionalment, Real-ESRGAN a la GPU (DirectML: NVIDIA, AMD o Intel).
-- **Lots** amb cancel·lació, informe CSV/JSON i reintent de les imatges que fallen.
-- **Duplicats**: troba la mateixa foto en mides o compressions diferents i envia les còpies a la Paperera de reciclatge.
-- Processament **100 % local**: sense telemetria, sense núvol, sense serveis residents.
-- La mida de sortida no implica resolució nativa ni detall recuperat, i l'app ho diu.
+- **Library**: inventory, explicit crop or padding, and a live preview.
+- **Comparator**: compare engines at true 100 %, with both views synchronized. Engines: Lanczos, bicubic and, optionally, Real-ESRGAN on the GPU (DirectML: NVIDIA, AMD or Intel).
+- **Batches**: cancellable, with a CSV/JSON report and one-click retry of the images that failed.
+- **Duplicates**: finds the same photo at different sizes or compression levels and sends the copies to the Recycle Bin.
+- **100 % local**: no telemetry, no cloud, no background services.
+- **Honest about upscaling**: the app tells you when the output size does not mean native resolution or recovered detail.
 
-**Documentació:** [guia d'ús amb captures](docs/GUIA.md) · [decisions tècniques](docs/decisions.md) · [benchmark](docs/benchmark.md) · [especificació](docs/especificacio.md)
+> **Language:** the user interface and the detailed documentation are in Catalan. UI labels are quoted below in Catalan, with an English translation where useful.
 
-> **In English:** Wallpaper Studio is a local Windows app (Python + PySide6) that turns your images into wallpapers and finds duplicate photos across sizes and formats. It compares Lanczos/bicubic with an optional Real-ESRGAN engine on the GPU (ONNX Runtime + DirectML), never modifies originals, and sends deleted duplicates to the Recycle Bin. The UI and docs are in Catalan.
+**Documentation (Catalan):** [user guide with screenshots](docs/GUIA.md) · [technical decisions](docs/decisions.md) · [benchmark](docs/benchmark.md) · [specification](docs/especificacio.md)
 
-## Requisits
+## Requirements
 
-- Windows 10/11 x64
-- Python 3.14 (provat amb 3.14.4). Amb el *Python install manager* és `py install 3.14`
-- ~350 MB de disc per a l'entorn
+- Windows 10/11 x64.
+- Python 3.14, tested with 3.14.4. With the *Python install manager*: `py install 3.14`.
+- About 350 MB of disk space for the environment.
 
-## Posada en marxa
+## Getting started
 
-Baixa el projecte en una **ruta curta** (per exemple `C:\WallpaperStudio`; el motor neuronal no funciona en rutes llargues):
+Clone the project into a **short path**, such as `C:\WallpaperStudio`. The neural engine does not work from long paths.
 
 ```powershell
 git clone https://github.com/bythedandelion/wallpaper-studio.git C:\WallpaperStudio
 ```
 
-Des de la carpeta del projecte, a PowerShell:
+From the project folder, in PowerShell:
 
 ```powershell
 py -3.14 -m venv .venv
@@ -39,63 +39,91 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.lock
 ```
 
-Això instal·la, només dins de `.venv`, les versions fixades: Pillow 13.0.0, numpy 2.5.5, PySide6-Essentials 6.12.1, pytest 9.2.0 i pytest-qt 4.5.0.
+This installs the pinned versions, only inside `.venv`: Pillow 13.0.0, numpy 2.5.5, PySide6-Essentials 6.12.1, pytest 9.2.0 and pytest-qt 4.5.0.
 
-## Obrir l'aplicació
+## Running the app
 
 ```powershell
 .\.venv\Scripts\python.exe -m wallpaper_studio
 ```
 
-O amb doble clic a `WallpaperStudio.bat`.
+Or double-click `WallpaperStudio.bat`.
 
-## Flux de treball
+## Workflow
 
-1. **Biblioteca**: «Tria la carpeta d'origen…» i després «Inventaria». Cada fitxer queda amb el format, les dimensions, la proporció, l'estat (apta / malmesa / animada / format no compatible / massa gran) i els duplicats exactes per hash. No s'esborra res. La llista mostra primer les imatges que ja coincideixen amb la proporció de destinació, després les que necessiten Retall o Marges i, al final, les no aptes. Així pots seleccionar un grup sencer amb Maj + clic.
-2. Selecciona files i aprova-les amb **Espai**. Si la proporció no coincideix amb la destinació, tria **Retall (C)** o **Marges (M)**, i ajusta la posició amb els controls lliscants. La previsualització mostra la zona que es descarta o els marges.
-3. **Comparador**: dues vistes sincronitzades a la mateixa mida de sortida. Tria un motor a cada vista: «Original (píxels sense interpolar)», Lanczos o Bicúbic, amb nitidesa opcional o sense. Zoom: **F** ajusta a la finestra (reduït, no és al píxel), **1** 100 % real (1 píxel d'imatge = 1 píxel de pantalla, també amb escalat de Windows), **2/4/8**. Arrossega per desplaçar-te: les dues vistes es mouen alhora. Sota cada vista hi ha el motor, la resolució, la durada i si hi ha reconstrucció neuronal.
-4. **Cua i resultats**: tria una carpeta de sortida diferent de la d'origen, revisa la cua i prem «Inicia el lot…». Hi ha una confirmació. Pots cancel·lar en qualsevol moment: el que no s'ha processat queda «pendent». A la carpeta de sortida es genera un informe `informe-AAAAMMDD-HHMMSS.json` / `.csv`. En acabar, les imatges completades es desmarquen a la Biblioteca. Les que han donat error o han quedat pendents continuen aprovades: per reprocessar només aquestes, canvia el motor si cal i torna a prémer «Inicia el lot…».
-5. **Configuració**: mida (QHD, Full HD, 4K o personalitzada entre 320 × 240 i 7680 × 4320), motor per defecte, política de color, color dels marges i nitidesa (desactivada per defecte).
+1. **Library** («Biblioteca»):
+   - Click «Tria la carpeta d'origen…» (*choose source folder*), then «Inventaria» (*scan*). Nothing is deleted.
+   - Each file is listed with its format, dimensions, aspect ratio, status and exact duplicates (by hash). The status is fit, corrupt, animated, unsupported format or too large.
+   - The list shows first the images that already match the target aspect ratio, then those that need crop or padding, and the unfit ones last. This lets you select a whole group with Shift + click.
+2. **Approve**: select rows and approve them with **Space**. If the aspect ratio does not match the target, choose **Crop (C)** or **Padding (M)** and adjust the position with the sliders. The preview shows the area that will be discarded, or the padding.
+3. **Comparator** («Comparador»): two synchronized views at the same output size.
+   - Pick an engine for each view: «Original (píxels sense interpolar)» (*unfiltered pixels*), Lanczos or bicubic, each with or without optional sharpening.
+   - Zoom: **F** fits the window (downscaled, not pixel-accurate), **1** is true 100 % (1 image pixel = 1 screen pixel, even with Windows display scaling), and **2/4/8** zoom in further.
+   - Drag to pan: both views move together.
+   - Under each view you see the engine, the resolution, the time taken and whether a neural reconstruction was used.
+4. **Queue and results** («Cua i resultats»):
+   - Choose an output folder different from the source folder, review the queue and press «Inicia el lot…» (*start batch*). There is a confirmation step.
+   - You can cancel at any time; anything not processed stays "pending".
+   - A report `informe-YYYYMMDD-HHMMSS.json` / `.csv` is written to the output folder.
+   - When a batch finishes, completed images are unchecked in the Library, while failed or pending ones stay approved. To reprocess only those, change the engine if needed and press «Inicia el lot…» again.
+5. **Settings** («Configuració»):
+   - Output size: QHD, Full HD, 4K, or custom between 320 × 240 and 7680 × 4320.
+   - Default engine, colour policy, padding colour and sharpening (off by default).
 
-Noms de sortida: `<nom>_<amplada>x<alçada>_<motor>.png`. Si ja existeix, s'hi afegeix `_2`, `_3`… Mai no se sobreescriu.
+Output names: `<name>_<width>x<height>_<engine>.png`. If the file already exists, `_2`, `_3`… is appended. Nothing is ever overwritten.
 
-## Quin motor faig servir?
+## Which engine should I use?
 
-Segons el [benchmark](docs/benchmark.md) (conjunt sintètic): **Lanczos** per a fotografies i paisatges; **Bicúbic** per a captures amb text o interfície, perquè fa menys halos. Nitidesa desactivada. Les diferències són petites: compara-ho al comparador amb les teves imatges.
+According to the [benchmark](docs/benchmark.md), which uses a synthetic test set:
+- **Lanczos** for photos and landscapes.
+- **Bicubic** for screenshots with text or UI, because it produces fewer halos.
+- Keep sharpening off.
 
-El motor neuronal opcional **no** és el predeterminat. En el benchmark només guanya en vores dures i en fonts JPEG, i en la resta perd fidelitat o altera el color i el to de les línies. Fes-lo servir només després de comparar-lo a 100 % amb Lanczos.
+The differences are small, so compare them in the comparator with your own images.
 
-## Motor neuronal opcional (Real-ESRGAN, local)
+The optional neural engine is **not** the default. In the benchmark it only wins on hard edges and JPEG sources. Elsewhere it loses fidelity or shifts colours and line tones. Use it only after comparing it with Lanczos at 100 %.
 
-És opcional: sense aquest motor l'aplicació funciona igual. Les sortides neuronals són **reconstruccions estimades**: poden inventar textura o modificar vores i patrons. Es marquen com a «NEURONAL» a la GUI i a l'informe. Resultats i recomanació: [docs/benchmark.md](docs/benchmark.md) §6.
+## Optional neural engine (Real-ESRGAN, local)
 
-**Requisit: el projecte ha d'estar en una ruta curta** (per exemple `C:\WallpaperStudio`). Les DLL d'ONNX Runtime no es carreguen si la ruta supera el límit clàssic de Windows (260 caràcters). En aquest cas l'app ho indica i el motor surt com a «no disponible». No cal activar els camins llargs de Windows.
+It is optional: the app works the same without it.
 
-1. Instal·la ONNX Runtime amb DirectML (~26 MB, només dins de `.venv`):
+- Neural outputs are **estimated reconstructions**: they can invent texture or alter edges and patterns.
+- They are labelled «NEURONAL» in the UI and in the report.
+- Results and recommendation: [docs/benchmark.md](docs/benchmark.md) §6.
+
+**Requirement: the project must be in a short path**, such as `C:\WallpaperStudio`. ONNX Runtime's DLLs fail to load when the path exceeds Windows' classic 260-character limit. In that case the app tells you and the engine shows as «no disponible» (*unavailable*). You do not need to enable Windows long paths.
+
+1. Install ONNX Runtime with DirectML (about 26 MB, only inside `.venv`):
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-neural.lock
 ```
 
-2. Baixa els pesos oficials (72 MB) i verifica'ls contra `models\MANIFEST.json`:
+2. Download the official weights (72 MB) and verify them against `models\MANIFEST.json`:
 
 ```powershell
 .\.venv\Scripts\python.exe -I tools\fetch_models.py
 ```
 
-3. Converteix-los a ONNX en un entorn temporal amb torch (~800 MB, que s'esborra en acabar). Fes servir també una ruta curta:
+3. Convert them to ONNX in a temporary environment with torch. It takes about 800 MB and is deleted afterwards. Use a short path here too:
 
 ```powershell
 py -3.14 -m venv C:\wsx; C:\wsx\Scripts\python.exe -m pip install torch==2.15.0 onnx==1.23.2 onnxscript==0.7.2; C:\wsx\Scripts\python.exe -I tools\export_onnx.py "$PWD\models"; Remove-Item -Recurse -Force C:\wsx
 ```
 
-La conversió carrega els pesos amb `weights_only=True` i comprova que l'arquitectura coincideixi exactament (`strict=True`). També actualitza els hashes dels `.onnx` al manifest.
+The conversion loads the weights with `weights_only=True` and checks that the architecture matches exactly (`strict=True`). It also updates the `.onnx` hashes in the manifest.
 
-Motors resultants: `realesr-general-x4v3` (petit) i `realesrgan-x4plus` (gran), cadascun amb CPU o GPU DirectML. Cada dispositiu és un motor diferent: mai no es canvia de dispositiu sense avisar. A DirectML el fallback a CPU està desactivat. El motor neuronal només s'aplica quan cal ampliar: en una reducció dona error.
+**Resulting engines**: `realesr-general-x4v3` (small) and `realesrgan-x4plus` (large), each on CPU or on the GPU with DirectML.
+- Each device is a separate engine, so the device is never switched silently. With DirectML, fallback to the CPU is disabled.
+- The neural engine only upscales: on a downscale it returns an error.
 
-Per a lots amb imatges de mides diferents hi ha el **mode mixt** («… per ampliar · Lanczos per reduir»). Fa servir el motor neuronal a les imatges que cal ampliar i Lanczos a les que cal reduir o només retallar. S'ha de triar explícitament. Cada imatge indica el motor que s'hi ha fet servir: al nom del fitxer, a la columna `engine_id` de l'informe i, al comparador, amb «(mode mixt)». Si el motor neuronal no està disponible, el mode mixt tampoc: no passa a Lanczos sense avisar.
+**Mixed mode**, for batches with images of different sizes («… per ampliar · Lanczos per reduir», *… to upscale · Lanczos to downscale*):
+- It uses the neural engine on images that need upscaling, and Lanczos on those that need downscaling or only cropping.
+- You have to choose it explicitly.
+- Each image records the engine actually used: in the file name, in the report's `engine_id` column and, in the comparator, as «(mode mixt)».
+- If the neural engine is unavailable, mixed mode is unavailable too; it never falls back to Lanczos silently.
 
-Desinstal·lació del motor:
+Removing the neural engine:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip uninstall -y onnxruntime-directml flatbuffers protobuf sympy mpmath
@@ -105,28 +133,30 @@ Desinstal·lació del motor:
 Get-ChildItem models -Exclude MANIFEST.json | Remove-Item
 ```
 
-## Duplicats (pestanya 5)
+## Duplicates (tab 5)
 
-Busca fotos repetides en una carpeta que triïs, encara que tinguin una altra mida, format o compressió.
+Finds repeated photos in a folder you choose, even when they have a different size, format or compression.
 
-1. «Tria la carpeta…» i «Cerca duplicats». Per defecte inclou les subcarpetes. Analitza PNG, JPEG i WebP; la resta de formats (HEIC, RAW…) s'ignoren i es compten.
-2. Cada grup té la **millor còpia** (més resolució) i les altres fotos. Només es marquen automàticament:
-   - les **còpies exactes** (mateixos bytes);
-   - la **mateixa foto en una altra mida o compressió**. Al costat s'indica de quina foto és còpia.
-3. Les **semblants** (ràfegues, versions editades amb una altra brillantor, color o retall) apareixen al grup però **no es marquen mai soles**. Decideix-ho tu: a la dreta veus la que es conserva i la seleccionada.
-4. «Envia les marcades a la paperera…». Hi ha una confirmació, i:
-   - Van a la **Paperera de reciclatge**: es poden recuperar mentre no la buidis.
-   - De cada grup se'n conserva **com a mínim una**. L'app no et deixa marcar-les totes.
-   - Just abans d'eliminar cada foto es comprova que no hagi canviat des de l'anàlisi i que la que es conserva continuï existint.
-   - Només funciona en unitats locals: en una unitat de xarxa o USB Windows esborraria definitivament, i l'app ho refusa.
+1. Click «Tria la carpeta…» (*choose folder*), then «Cerca duplicats» (*find duplicates*).
+   - Subfolders are included by default.
+   - It analyses PNG, JPEG and WebP; other formats (HEIC, RAW…) are skipped and counted.
+2. Each group has a **best copy** (highest resolution) and the other photos. Only two kinds are marked automatically:
+   - **exact copies** (identical bytes);
+   - **the same photo at another size or compression**. The list shows which photo it is a copy of.
+3. **Similar** photos (bursts, or versions edited for brightness, colour or crop) appear in the group but are **never marked automatically**. You decide: the panel on the right shows the copy being kept next to the selected one.
+4. Click «Envia les marcades a la paperera…» (*send marked to the Recycle Bin*). There is a confirmation step, and:
+   - Files go to the **Recycle Bin**, so you can restore them until you empty it.
+   - At least **one photo per group** is always kept. The app does not let you mark them all.
+   - Right before each deletion, the app checks that the photo has not changed since the scan and that the copy being kept still exists.
+   - It only works on local drives. On network or USB drives Windows would delete permanently, so the app refuses.
 
-## Proves
+## Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-Les proves de GUI s'executen amb la plataforma Qt `offscreen` (sense obrir finestres). Totes les imatges de prova es generen; no se'n fa servir cap de real.
+GUI tests run on Qt's `offscreen` platform, so no windows open. All test images are generated; no real images are used.
 
 ## Benchmark
 
@@ -138,11 +168,17 @@ Les proves de GUI s'executen amb la plataforma Qt `offscreen` (sense obrir fines
 .\.venv\Scripts\python.exe bench\summarize.py
 ```
 
-Els resultats i els fulls de retalls es desen a `bench\out\` (no versionat).
+Results and crop sheets are saved to `bench\out\` (not versioned).
 
-## Configuració
+The screenshots in the documentation are regenerated from synthetic images with:
 
-Fitxer: `%LOCALAPPDATA%\WallpaperStudio\config.json`. Només hi ha preferències, cap ruta:
+```powershell
+.\.venv\Scripts\python.exe tools\screenshots.py
+```
+
+## Configuration
+
+File: `%LOCALAPPDATA%\WallpaperStudio\config.json`. It holds preferences only, never paths:
 
 ```json
 {
@@ -150,7 +186,7 @@ Fitxer: `%LOCALAPPDATA%\WallpaperStudio\config.json`. Només hi ha preferències
   "settings": {
     "target_key": "qhd",            // qhd | fhd | uhd | custom
     "custom_width": 2560, "custom_height": 1440,
-    "engine_id": "lanczos",          // lanczos | bicubic | un motor neuronal instal·lat, p. ex. mixt-realesr-general-x4v3-dml
+    "engine_id": "lanczos",          // lanczos | bicubic | an installed neural engine, e.g. mixt-realesr-general-x4v3-dml
     "color_policy": "srgb",          // srgb | preserve
     "pad_color": "#000000",
     "sharpen_enabled": false,
@@ -160,31 +196,31 @@ Fitxer: `%LOCALAPPDATA%\WallpaperStudio\config.json`. Només hi ha preferències
 }
 ```
 
-(Els comentaris són només il·lustratius: el fitxer real és JSON estricte.) Els valors fora de rang es corregeixen en carregar-los, i un fitxer malmès s'ignora amb un avís.
+The comments are for illustration only; the real file is strict JSON. Out-of-range values are corrected on load, and a corrupt file is ignored with a warning.
 
-## Límits i memòria
+## Limits and memory
 
-- Entrada: PNG, JPEG i WebP estàtics, fins a 120 MP i 300 MB per fitxer.
-- Memòria mesurada del redimensionament: ~21 MB addicionals per a una sortida QHD i ~48 MB per a una 4K. Amb una entrada de 120 MP, la càrrega i la conversió poden arribar a ~1,5–2 GB (estimació no mesurada).
-- Sortida: PNG de 8 bits per canal (RGB o RGBA).
-- Color: es converteix a sRGB i s'etiqueta sRGB (per defecte), o es conserva el perfil original. Les imatges sense perfil no s'etiqueten. No es copien EXIF ni XMP.
+- **Input**: static PNG, JPEG and WebP, up to 120 MP and 300 MB per file.
+- **Memory**: resizing needs about 21 MB extra for a QHD output and about 48 MB for 4K (measured). With a 120 MP input, loading and conversion may reach about 1.5–2 GB (an estimate, not measured).
+- **Output**: 8-bit-per-channel PNG (RGB or RGBA).
+- **Colour**: converted to sRGB and tagged as sRGB by default, or the original profile is kept. Untagged images stay untagged. EXIF and XMP are not copied.
 
-## Desinstal·lació
+## Uninstalling
 
-1. Tanca l'aplicació.
-2. Esborra la carpeta del projecte (inclou `.venv`). Si en algun moment s'hi afegeixen models opcionals, seran a `models\` i s'esborren amb la carpeta.
-3. Esborra la configuració:
+1. Close the app.
+2. Delete the project folder. This includes `.venv`, and any optional models in `models\`.
+3. Delete the configuration:
 
 ```powershell
 Remove-Item -Recurse "$env:LOCALAPPDATA\WallpaperStudio"
 ```
 
-No s'instal·la res fora d'aquestes dues ubicacions: ni serveis, ni tasques programades, ni entrades d'inici, ni paquets globals.
+Nothing is installed anywhere else: no services, scheduled tasks, startup entries or global packages.
 
-## Llicència
+## License
 
 [MIT](LICENSE).
 
-Components de tercers, que no s'inclouen en aquest repositori: s'instal·len o es baixen a part.
+Third-party components are not included in this repository; they are installed or downloaded separately:
 - **Pillow** (MIT-CMU), **numpy** (BSD), **PySide6** (LGPL v3), **ONNX Runtime** (MIT).
-- **Pesos de Real-ESRGAN** (opcionals): el codi de Real-ESRGAN és BSD-3-Clause, però la llicència dels pesos no consta explícitament. `tools/fetch_models.py` els baixa de les publicacions oficials del projecte i en verifica el SHA-256.
+- **Real-ESRGAN weights** (optional): the Real-ESRGAN code is BSD-3-Clause, but the weights carry no explicit license. `tools/fetch_models.py` downloads them from the project's official releases and verifies their SHA-256.

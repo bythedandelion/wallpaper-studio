@@ -122,10 +122,10 @@ Perquè Windows retalla pel centre automàticament (mode «Rellenar»). L'app t'
 No. Ampliar una imatge no recupera informació: Lanczos interpola i el motor neuronal fa una reconstrucció estimada. Per això l'app avisa amb «la mida de sortida no implica resolució nativa».
 
 **El motor neuronal surt com a «no disponible».**
-És opcional. Cal instal·lar-lo (vegeu el [README](../README.md#motor-neuronal-opcional-real-esrgan-local)) i el projecte ha d'estar en una ruta curta, per exemple `C:\WallpaperStudio`. Passant el ratolí per sobre de l'opció veuràs el motiu exacte.
+És opcional. Cal instal·lar-lo (vegeu el [README](../README.md#optional-neural-engine-real-esrgan-local)) i el projecte ha d'estar en una ruta curta, per exemple `C:\WallpaperStudio`. Passant el ratolí per sobre de l'opció veuràs el motiu exacte.
 
 **S'envia alguna imatge a internet?**
 No. Tot es processa a l'ordinador. Només es connecta a internet si tu executes la instal·lació de dependències o la descàrrega opcional dels models.
 
 **Com ho desinstal·lo?**
-Esborra la carpeta del projecte i `%LOCALAPPDATA%\WallpaperStudio`. No s'instal·la res més enlloc (vegeu el [README](../README.md#desinstal·lació)).
+Esborra la carpeta del projecte i `%LOCALAPPDATA%\WallpaperStudio`. No s'instal·la res més enlloc (vegeu el [README](../README.md#uninstalling)).
