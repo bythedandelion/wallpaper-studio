@@ -47,7 +47,7 @@ def test_edited_version_is_grouped_but_never_premarked(src_dir):
     g = _group_of(res, "a.png")
     assert {m.photo.rel_path for m in g.members} == {"a.png", "b editada.png", "c saturada.png"}
     assert not any(m.suggested_delete for m in g.members)
-    assert g.kind.startswith("fotos semblants")
+    assert g.kind.startswith("similar photos")
 
 
 def test_different_photos_are_not_grouped(src_dir):
@@ -87,7 +87,7 @@ def test_delete_marked_keeps_one_and_revalidates(src_dir, tmp_path):
     base.resize((300, 200)).save(src_dir / "c.jpg", quality=50)
     rep = duplicates.delete_marked(res, {"b.jpg", "c.jpg"}, trash)
     assert rep.deleted == ["b.jpg"]
-    assert "ha canviat" in rep.failed[0].message
+    assert "has changed" in rep.failed[0].message
     assert sorted(os.listdir(src_dir)) == ["a.png", "c.jpg"]
     assert sorted(os.listdir(tmp_path / "paperera")) == ["b.jpg"]
 
@@ -99,14 +99,14 @@ def test_delete_refuses_if_kept_copy_is_gone(src_dir, tmp_path):
     res = duplicates.scan_duplicates(src_dir)
     (src_dir / "a.png").unlink()
     rep = duplicates.delete_marked(res, {"b.jpg"}, _fake_trash(tmp_path / "p"))
-    assert rep.deleted == [] and "conserva" in rep.failed[0].message
+    assert rep.deleted == [] and "being kept" in rep.failed[0].message
     assert (src_dir / "b.jpg").exists()
 
 
 def test_recycle_refuses_network_paths():
     with pytest.raises(errors.WSError) as e:
         recycle.check_recyclable(r"\\servidor\fotos\a.jpg")
-    assert "locals" in e.value.message
+    assert "local drives" in e.value.message
 
 
 @pytest.mark.skipif(os.environ.get("WALLPAPER_STUDIO_TEST_RECYCLE") != "1",

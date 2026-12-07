@@ -4,11 +4,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QLibraryInfo, Qt, QTranslator
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox, QTabWidget
 
-from .. import APP_NAME, __version__, config
+from .. import APP_NAME, __version__, config, i18n
+from ..i18n import tr
 from .common import STYLESHEET, AppState, dark_palette
 from .compare import CompareTab
 from .duplicates_tab import DuplicatesTab
@@ -28,22 +29,21 @@ class MainWindow(QMainWindow):
         self.queue = QueueTab(self.state, lambda: self.state.inventory.root if self.state.inventory else None)
         self.settings = SettingsTab(self.state)
         self.duplicates = DuplicatesTab()
-        self.tabs.addTab(self.library, "1 · &Biblioteca")
-        self.tabs.addTab(self.compare, "2 · C&omparador")
-        self.tabs.addTab(self.queue, "3 · C&ua i resultats")
-        self.tabs.addTab(self.settings, "4 · Con&figuració")
-        self.tabs.addTab(self.duplicates, "5 · Du&plicats")
+        self.tabs.addTab(self.library, tr("app.tab.library"))
+        self.tabs.addTab(self.compare, tr("app.tab.compare"))
+        self.tabs.addTab(self.queue, tr("app.tab.queue"))
+        self.tabs.addTab(self.settings, tr("app.tab.settings"))
+        self.tabs.addTab(self.duplicates, tr("app.tab.duplicates"))
         self.library.open_compare.connect(lambda: self.tabs.setCurrentWidget(self.compare))
         self.setCentralWidget(self.tabs)
         self.resize(1400, 860)
-        self.statusBar().showMessage("Processament local. Els fons es generen sense tocar mai els originals; "
-                                     "la pestanya Duplicats només envia a la paperera el que hi marquis.")
+        self.statusBar().showMessage(tr("app.status.ready"))
         if warning:
             self.statusBar().showMessage(warning)
 
     def closeEvent(self, e) -> None:
         if self.queue.task and self.queue.task.isRunning():
-            r = QMessageBox.question(self, "Lot en curs", "Hi ha un lot en curs. Vols cancel·lar-lo i sortir?")
+            r = QMessageBox.question(self, tr("app.close.title"), tr("app.close.text"))
             if r != QMessageBox.StandardButton.Yes:
                 e.ignore()
                 return
@@ -63,6 +63,18 @@ ICON_PATH = Path(__file__).resolve().parents[2] / "icona.ico"
 APP_USER_MODEL_ID = "WallpaperStudio.App"
 
 
+def install_qt_translations(app: QApplication, lang: str) -> QTranslator | None:
+    """Textos propis de Qt (botons Sí/No dels diàlegs, selector de color...) en l'idioma triat.
+    Fa servir els fitxers que ja porta PySide6; si no hi són, Qt es queda en anglès."""
+    if lang == i18n.DEFAULT_LANGUAGE:
+        return None
+    t = QTranslator(app)
+    if t.load(f"qtbase_{lang}", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(t)
+        return t
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     if sys.platform == "win32":
         import ctypes
@@ -76,6 +88,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setPalette(dark_palette())
     app.setStyleSheet(STYLESHEET)
     settings, warning = config.load()
+    i18n.set_language(settings.language)  # abans de crear cap widget
+    install_qt_translations(app, i18n.language())
     w = MainWindow(settings, warning)
     w.show()
     return app.exec()

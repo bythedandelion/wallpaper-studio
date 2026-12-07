@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import __version__, engines
 from .batch import BatchConfig, BatchSummary, Outcome
+from .i18n import tr
 
 
 def _row(r) -> dict:
@@ -30,7 +31,7 @@ def _exclusive_path(base: Path) -> Path:
             return p
         except FileExistsError:
             continue
-    raise OSError("No hi ha cap nom lliure per a l'informe")
+    raise OSError(tr("report.no_name"))
 
 
 def write_report(summary: BatchSummary, cfg: BatchConfig) -> list[Path]:

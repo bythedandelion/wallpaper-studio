@@ -110,7 +110,7 @@ def test_16bit_gray_is_scaled_not_clipped(tmp_path):
     L = load_for_processing(p)
     assert L.image.mode == "RGB"
     assert [L.image.getpixel((i, 0))[0] for i in range(4)] == [0, 128, 255, 4]
-    assert any("16 bits" in n for n in L.notes)
+    assert any("16-bit" in n for n in L.notes)
 
 
 def test_cmyk_without_profile_has_note(tmp_path):

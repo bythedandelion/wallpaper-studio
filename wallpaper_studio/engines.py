@@ -15,6 +15,7 @@ from PIL import Image
 
 from . import errors
 from .geometry import Plan
+from .i18n import tr
 
 
 class Engine(Protocol):
@@ -33,10 +34,14 @@ class Engine(Protocol):
 @dataclass
 class PillowEngine:
     id: str
-    label: str
+    name: str  # clau de traducció (engine.*) o nom literal
     resample: Image.Resampling
     neural: bool = False
     exportable: bool = True
+
+    @property
+    def label(self) -> str:
+        return tr(self.name)
 
     def availability(self) -> tuple[bool, str]:
         return True, ""
@@ -54,11 +59,11 @@ class PillowEngine:
         return img.resize(plan.content_size, self.resample, box=plan.crop_box, reducing_gap=None)
 
 
-LANCZOS = PillowEngine("lanczos", "Lanczos (Pillow)", Image.Resampling.LANCZOS)
-BICUBIC = PillowEngine("bicubic", "Bicúbic (Pillow)", Image.Resampling.BICUBIC)
+LANCZOS = PillowEngine("lanczos", "engine.lanczos", Image.Resampling.LANCZOS)
+BICUBIC = PillowEngine("bicubic", "engine.bicubic", Image.Resampling.BICUBIC)
 # Vista d'inspecció: mostra els píxels originals ampliats sense interpolar. No s'exporta.
 ORIGINAL_VIEW = PillowEngine(
-    "original", "Original (píxels sense interpolar)", Image.Resampling.NEAREST, exportable=False
+    "original", "engine.original", Image.Resampling.NEAREST, exportable=False
 )
 
 class MixedEngine:
@@ -72,8 +77,11 @@ class MixedEngine:
     def __init__(self, upscaler: Engine, downscaler: Engine = LANCZOS) -> None:
         self.upscaler, self.downscaler = upscaler, downscaler
         self.id = f"mixt-{upscaler.id}"
-        self.label = f"{upscaler.label} per ampliar · {downscaler.label.split(' (')[0]} per reduir"
         self.neural = upscaler.neural
+
+    @property
+    def label(self) -> str:
+        return tr("engine.mixed", up=self.upscaler.label, down=self.downscaler.label.split(" (")[0])
 
     def availability(self) -> tuple[bool, str]:
         return self.upscaler.availability()
@@ -120,8 +128,8 @@ def get(engine_id: str) -> Engine:
     load_optional()
     eng = _REGISTRY.get(engine_id)
     if eng is None:
-        raise errors.WSError(errors.ENGINE_UNAVAILABLE, f"Motor desconegut: {engine_id}")
+        raise errors.WSError(errors.ENGINE_UNAVAILABLE, tr("engine.unknown", id=engine_id))
     ok, reason = eng.availability()
     if not ok:
-        raise errors.WSError(errors.ENGINE_UNAVAILABLE, f"El motor «{eng.label}» no està disponible.", reason)
+        raise errors.WSError(errors.ENGINE_UNAVAILABLE, tr("engine.unavailable", engine=eng.label), reason)
     return eng

@@ -11,6 +11,7 @@ from typing import Callable, Iterable
 
 from . import errors, fsutil, imageio
 from .export import TMP_PREFIX
+from .i18n import tr
 
 # Extensions que es consideren imatges (les compatibles i les que cal declarar incompatibles).
 SUPPORTED_EXT = {".png", ".jpg", ".jpeg", ".jpe", ".jfif", ".webp"}
@@ -26,6 +27,11 @@ class Status(str, Enum):
     ANIMATED = "animada"
     TOO_LARGE = "massa gran"
     ERROR = "error de lectura"
+
+    @property
+    def label(self) -> str:
+        """Nom per mostrar a l'usuari (el valor és estable)."""
+        return tr(f"status.{self.name}")
 
 
 _CODE_TO_STATUS = {
@@ -124,15 +130,15 @@ def inspect_file(path: Path, root: Path) -> InventoryItem | None:
     try:
         size = path.stat().st_size
     except OSError as e:
-        return InventoryItem(rel, path, 0, Status.ERROR, f"No s'ha pogut llegir: {e.strerror}")
+        return InventoryItem(rel, path, 0, Status.ERROR, tr("inventory.read_failed", reason=e.strerror))
     item = InventoryItem(rel, path, size, Status.OK)
     if ext in OTHER_IMAGE_EXT:
         item.status = Status.UNSUPPORTED
-        item.message = f"Extensió {ext} no compatible (PNG, JPEG o WebP)."
+        item.message = tr("inventory.bad_ext", ext=ext)
     try:
         item.sha256 = fsutil.sha256_file(path)
     except OSError as e:
-        item.status, item.message = Status.ERROR, f"No s'ha pogut llegir: {e.strerror}"
+        item.status, item.message = Status.ERROR, tr("inventory.read_failed", reason=e.strerror)
         return item
     if item.status is not Status.OK:
         return item
@@ -143,14 +149,14 @@ def inspect_file(path: Path, root: Path) -> InventoryItem | None:
         item.message = e.message
         return item
     except Exception as e:  # mai amagar un error inesperat
-        item.status, item.message = Status.ERROR, f"Error inesperat: {e!r}"
+        item.status, item.message = Status.ERROR, tr("error.unexpected", error=repr(e))
         return item
     item.format, item.width, item.height = info.format, info.width, info.height
     item.orientation, item.mode, item.has_alpha, item.icc = info.orientation, info.mode, info.has_alpha, info.icc_description
     if ext not in _FORMAT_EXT.get(info.format or "", set()):
-        item.warnings.append(f"L'extensió {ext} no coincideix amb el contingut ({info.format}).")
+        item.warnings.append(tr("inventory.ext_mismatch", ext=ext, format=info.format))
     if info.orientation != 1:
-        item.warnings.append(f"Orientació EXIF {info.orientation}: s'aplicarà en processar.")
+        item.warnings.append(tr("inventory.orientation", n=info.orientation))
     return item
 
 
@@ -163,7 +169,7 @@ def scan(
 ) -> Inventory:
     root = Path(root)
     if not root.is_dir():
-        raise errors.WSError(errors.READ_ERROR, "La carpeta d'origen no existeix.")
+        raise errors.WSError(errors.READ_ERROR, tr("inventory.no_source"))
     files, skipped = iter_files(root, recursive, exclude)
     items: list[InventoryItem] = []
     ignored = 0

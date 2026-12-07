@@ -25,10 +25,11 @@ from PySide6.QtWidgets import (
 )
 
 from .. import duplicates, errors
+from ..i18n import tr
 from ..imageio import load_preview
 from .common import Task, human_bytes, pil_to_qimage
 
-COLS = ["Eliminar", "Fitxer", "Dimensions", "Mida", "Modificada", "Semblança"]
+COLS = ["delete", "file", "dimensions", "size", "modified", "similarity"]
 ROLE_REL = Qt.ItemDataRole.UserRole
 
 
@@ -85,16 +86,16 @@ class DuplicatesTab(QWidget):
     # ---------- construcció
     def _build(self) -> None:
         top = QHBoxLayout()
-        self.btn_folder = QPushButton("Tria la &carpeta…")
+        self.btn_folder = QPushButton(tr("dup.btn.folder"))
         self.btn_folder.clicked.connect(self.choose_folder)
-        self.lbl_folder = QLabel("Cap carpeta seleccionada")
+        self.lbl_folder = QLabel(tr("common.no_folder"))
         self.lbl_folder.setProperty("role", "muted")
-        self.chk_sub = QCheckBox("Inclou les subcarpetes")
+        self.chk_sub = QCheckBox(tr("dup.chk.subfolders"))
         self.chk_sub.setChecked(True)
-        self.btn_scan = QPushButton("Cerca &duplicats")
+        self.btn_scan = QPushButton(tr("dup.btn.scan"))
         self.btn_scan.clicked.connect(self.start_scan)
         self.btn_scan.setEnabled(False)
-        self.btn_cancel = QPushButton("Cancel·la")
+        self.btn_cancel = QPushButton(tr("common.cancel"))
         self.btn_cancel.clicked.connect(lambda: self.task and self.task.cancel())
         self.btn_cancel.setEnabled(False)
         for w in (self.btn_folder, self.lbl_folder):
@@ -105,14 +106,12 @@ class DuplicatesTab(QWidget):
 
         self.progress = QProgressBar()
         self.progress.setVisible(False)
-        self.lbl_summary = QLabel(
-            "Troba la mateixa foto encara que tingui una altra mida, format o compressió. "
-            "Les eliminades van a la <b>Paperera de reciclatge</b> i se'n conserva sempre una per grup.")
+        self.lbl_summary = QLabel(tr("dup.intro"))
         self.lbl_summary.setWordWrap(True)
 
         self.tree = QTreeWidget()
         self.tree.setColumnCount(len(COLS))
-        self.tree.setHeaderLabels(COLS)
+        self.tree.setHeaderLabels([tr(f"dup.col.{c}") for c in COLS])
         self.tree.setUniformRowHeights(True)
         self.tree.header().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.tree.itemChanged.connect(self._on_item_changed)
@@ -121,8 +120,8 @@ class DuplicatesTab(QWidget):
         prev = QWidget()
         pl = QVBoxLayout(prev)
         pl.setContentsMargins(0, 0, 0, 0)
-        self.pv_keep = PreviewBox("Es conserva")
-        self.pv_sel = PreviewBox("Seleccionada")
+        self.pv_keep = PreviewBox(tr("dup.preview.keep"))
+        self.pv_sel = PreviewBox(tr("dup.preview.selected"))
         pl.addWidget(self.pv_keep, 1)
         pl.addWidget(self.pv_sel, 1)
 
@@ -132,12 +131,12 @@ class DuplicatesTab(QWidget):
         split.setSizes([900, 450])
 
         bottom = QHBoxLayout()
-        self.btn_suggested = QPushButton("Marca les &suggerides")
+        self.btn_suggested = QPushButton(tr("dup.btn.suggested"))
         self.btn_suggested.clicked.connect(lambda: self._mark_all(suggested_only=True))
-        self.btn_clear = QPushButton("Desmarca-ho tot")
+        self.btn_clear = QPushButton(tr("dup.btn.clear"))
         self.btn_clear.clicked.connect(self._clear_marks)
         self.lbl_marked = QLabel("")
-        self.btn_delete = QPushButton("Envia les marcades a la &paperera…")
+        self.btn_delete = QPushButton(tr("dup.btn.delete"))
         self.btn_delete.clicked.connect(self.delete_marked)
         for w in (self.btn_suggested, self.btn_clear):
             bottom.addWidget(w)
@@ -155,7 +154,7 @@ class DuplicatesTab(QWidget):
 
     # ---------- cerca
     def choose_folder(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Tria la carpeta on buscar fotos duplicades")
+        d = QFileDialog.getExistingDirectory(self, tr("dup.dialog.folder"))
         if d:
             self.set_folder(Path(d))
 
@@ -174,7 +173,7 @@ class DuplicatesTab(QWidget):
         self.task.failed.connect(self._on_failed)
         self.task.finished.connect(lambda: self._set_busy(False))
         self._set_busy(True)
-        self.lbl_summary.setText("Analitzant… (hash de cada fitxer i empremta visual)")
+        self.lbl_summary.setText(tr("dup.analysing"))
         self.task.start()
 
     def _set_busy(self, busy: bool) -> None:
@@ -188,10 +187,10 @@ class DuplicatesTab(QWidget):
     def _on_progress(self, i: int, n: int, rel: str, _p) -> None:
         self.progress.setRange(0, max(1, n))
         self.progress.setValue(i)
-        self.lbl_summary.setText(f"Analitzant {i}/{n}: {rel}")
+        self.lbl_summary.setText(tr("dup.analysing_n", i=i, n=n, name=rel))
 
     def _on_failed(self, code: str, msg: str) -> None:
-        self.lbl_summary.setText("Cerca cancel·lada." if code == errors.CANCELLED else f"Error: {msg}")
+        self.lbl_summary.setText(tr("dup.cancelled") if code == errors.CANCELLED else tr("common.error_msg", message=msg))
 
     def _on_scanned(self, res: duplicates.DupResult) -> None:
         self.result = res
@@ -200,15 +199,14 @@ class DuplicatesTab(QWidget):
         n_copies = sum(len(g.members) - 1 for g in res.groups)
         extra = []
         if res.failed:
-            extra.append(f"{len(res.failed)} no s'han pogut llegir (vegeu el detall en passar el ratolí)")
+            extra.append(tr("dup.extra.failed", n=len(res.failed)))
         if res.unsupported:
-            extra.append(f"{res.unsupported} fitxers d'altres formats no s'han analitzat (només PNG, JPEG i WebP)")
+            extra.append(tr("dup.extra.unsupported", n=res.unsupported))
         if res.skipped_links:
-            extra.append(f"{res.skipped_links} enllaços o junctions ignorats")
+            extra.append(tr("dup.extra.links", n=res.skipped_links))
         self.lbl_summary.setText(
-            f"{res.analysed} fotos analitzades · <b>{len(res.groups)} grups</b> amb {n_copies} còpies. "
-            "Marcades automàticament: només les còpies exactes o la mateixa foto en una altra mida o compressió. "
-            "Les «semblants» (ràfegues, edicions) revisa-les tu." + (" · " + " · ".join(extra) if extra else ""))
+            tr("dup.summary", n=res.analysed, groups=len(res.groups), copies=n_copies)
+            + (" · " + " · ".join(extra) if extra else ""))
         self.lbl_summary.setToolTip("\n".join(f"{p.rel_path}: {p.error}" for p in res.failed[:50]))
 
     # ---------- arbre
@@ -217,7 +215,7 @@ class DuplicatesTab(QWidget):
         self.tree.clear()
         self._photos = {}
         for gi, g in enumerate(self.result.groups if self.result else [], 1):
-            top = QTreeWidgetItem([f"Grup {gi}", f"{len(g.members)} fotos · {g.kind}", "", "", "", ""])
+            top = QTreeWidgetItem([tr("dup.group", n=gi), tr("dup.group_info", n=len(g.members), kind=g.kind), "", "", "", ""])
             top.setFirstColumnSpanned(False)
             f = top.font(1)
             f.setBold(True)
@@ -227,15 +225,15 @@ class DuplicatesTab(QWidget):
                 p = m.photo
                 self._photos[p.rel_path] = p
                 if m is g.members[0]:
-                    sim = "millor còpia (suggerida per conservar)"
+                    sim = tr("dup.sim.best")
                 elif m.exact:
-                    sim = f"còpia exacta de «{Path(m.same_as).name}»"
+                    sim = tr("dup.sim.exact", name=Path(m.same_as).name)
                 elif m.suggested_delete:
-                    sim = f"mateixa foto que «{Path(m.same_as).name}» (altra mida o compressió)"
+                    sim = tr("dup.sim.same", name=Path(m.same_as).name)
                 elif m.distance <= duplicates.STRICT:
-                    sim = "semblant: mateixa imatge amb un altre color o brillantor (edició?)"
+                    sim = tr("dup.sim.edited")
                 else:
-                    sim = f"semblant: retall o contingut diferent (distància {m.distance})"
+                    sim = tr("dup.sim.different", d=m.distance)
                 it = QTreeWidgetItem(["", p.rel_path, f"{p.width} × {p.height}", human_bytes(p.size_bytes),
                                       datetime.fromtimestamp(p.mtime).strftime("%Y-%m-%d %H:%M"), sim])
                 it.setData(0, ROLE_REL, p.rel_path)
@@ -267,7 +265,7 @@ class DuplicatesTab(QWidget):
             self._updating = True
             item.setCheckState(0, Qt.CheckState.Unchecked)
             self._updating = False
-            self.lbl_marked.setText("<span style='color:#ffcc66'>Cal conservar com a mínim una foto de cada grup.</span>")
+            self.lbl_marked.setText(f"<span style='color:#ffcc66'>{tr('dup.keep_one')}</span>")
             return
         self._update_marked()
         if self.tree.currentItem() is not None and self.tree.currentItem().parent() is top:
@@ -293,7 +291,7 @@ class DuplicatesTab(QWidget):
     def _update_marked(self) -> None:
         m = self.marked() if self.result else set()
         total = sum(self._photos[r].size_bytes for r in m if r in self._photos)
-        self.lbl_marked.setText(f"{len(m)} marcades · {human_bytes(total)}" if m else "Cap foto marcada")
+        self.lbl_marked.setText(tr("dup.marked", n=len(m), size=human_bytes(total)) if m else tr("dup.none_marked"))
         busy = bool(self.task and self.task.isRunning())
         self.btn_delete.setEnabled(bool(m) and not busy)
 
@@ -311,10 +309,10 @@ class DuplicatesTab(QWidget):
             p = self._photos.get(it.data(0, ROLE_REL))
             if p is None:
                 continue
-            state = "es marcarà per eliminar" if it.checkState(0) == Qt.CheckState.Checked else "es conserva"
+            state = tr("dup.state.delete") if it.checkState(0) == Qt.CheckState.Checked else tr("dup.state.keep")
             info = f"{p.rel_path}<br>{p.width} × {p.height} · {human_bytes(p.size_bytes)} · {state}"
             self._show(box, p, info)
-        self.pv_sel.title.setText("<b>Seleccionada</b>")
+        self.pv_sel.title.setText(f"<b>{tr('dup.preview.selected')}</b>")
 
     def _show(self, box: PreviewBox, p: duplicates.PhotoInfo, info: str) -> None:
         key = str(p.path)
@@ -322,10 +320,10 @@ class DuplicatesTab(QWidget):
             self._cache.move_to_end(key)
             box.set(self._cache[key], info)
             return
-        box.set(None, info + "<br>Carregant…")
+        box.set(None, info + "<br>" + tr("dup.loading"))
         task = Task(lambda _p, _c, path=p.path: (key, pil_to_qimage(load_preview(path, 900))), self)
         task.succeeded.connect(lambda payload, b=box, i=info: self._on_preview(b, i, payload))
-        task.failed.connect(lambda _c, msg, b=box, i=info: b.set(None, f"{i}<br>No es pot previsualitzar: {msg}"))
+        task.failed.connect(lambda _c, msg, b=box, i=info: b.set(None, f"{i}<br>{tr('dup.no_preview', message=msg)}"))
         task.delete_when_done(lambda t: self.preview_task is t and setattr(self, "preview_task", None))
         self.preview_task = task
         task.start()
@@ -347,10 +345,8 @@ class DuplicatesTab(QWidget):
             return
         total = sum(self._photos[r].size_bytes for r in marked)
         if self.confirm:
-            msg = (f"S'enviaran {len(marked)} fotos ({human_bytes(total)}) a la Paperera de reciclatge.\n\n"
-                   "Es poden recuperar des de la paperera mentre no la buidis. De cada grup se'n conserva "
-                   "com a mínim una, i abans d'eliminar-ne cap es comprova que no hagi canviat.\n\nVols continuar?")
-            if QMessageBox.question(self, "Envia a la paperera", msg) != QMessageBox.StandardButton.Yes:
+            msg = tr("dup.confirm.text", n=len(marked), size=human_bytes(total))
+            if QMessageBox.question(self, tr("dup.confirm.title"), msg) != QMessageBox.StandardButton.Yes:
                 return
         res, trash = self.result, self.trash
         self.task = Task(lambda _p, cancel: duplicates.delete_marked(res, marked, trash, cancel), self)
@@ -359,7 +355,7 @@ class DuplicatesTab(QWidget):
         self.task.finished.connect(lambda: self._set_busy(False))
         self._set_busy(True)
         self.progress.setRange(0, 0)
-        self.lbl_summary.setText("Enviant a la paperera…")
+        self.lbl_summary.setText(tr("dup.deleting"))
         self.task.start()
 
     def _on_deleted(self, rep: duplicates.DeleteReport) -> None:
@@ -371,9 +367,9 @@ class DuplicatesTab(QWidget):
             self._photos.pop(r, None)
         self._fill_tree()
         self._clear_marks()
-        text = f"<b>{len(gone)} fotos enviades a la Paperera de reciclatge.</b>"
+        text = tr("dup.deleted", n=len(gone))
         if rep.failed:
-            text += f" <span style='color:#ff8a80'>{len(rep.failed)} no s'han eliminat.</span>"
-            QMessageBox.warning(self, "Algunes fotos no s'han eliminat",
+            text += tr("dup.not_deleted", n=len(rep.failed))
+            QMessageBox.warning(self, tr("dup.not_deleted.title"),
                                 "\n".join(f"{o.rel_path}: {o.message}" for o in rep.failed[:30]))
-        self.lbl_summary.setText(text + f" Queden {len(self.result.groups)} grups.")
+        self.lbl_summary.setText(text + tr("dup.groups_left", n=len(self.result.groups)))

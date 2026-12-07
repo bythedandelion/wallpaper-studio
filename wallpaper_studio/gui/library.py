@@ -13,10 +13,11 @@ from PySide6.QtWidgets import (
 
 from .. import inventory
 from ..geometry import FitMode, make_plan
+from ..i18n import tr
 from ..imageio import load_preview
 from .common import AppState, Task, human_bytes, pil_to_qimage
 
-COLS = ["Aprovada", "Fitxer", "Format", "Dimensions", "Proporció", "Mida", "Estat", "Composició", "Duplicat de", "Avisos"]
+COLS = ["approved", "file", "format", "dimensions", "aspect", "size", "status", "composition", "duplicate_of", "warnings"]
 
 
 class InventoryModel(QAbstractTableModel):
@@ -71,16 +72,19 @@ class InventoryModel(QAbstractTableModel):
 
     def headerData(self, s, o, role=Qt.ItemDataRole.DisplayRole):
         if o == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
-            return COLS[s]
+            return tr(f"library.col.{COLS[s]}")
         return None
+
+    def undecided(self, it) -> bool:
+        return it.ok and self.state.needs_composition(it) and self.state.decision(it.rel_path).mode is None
 
     def composition_text(self, it) -> str:
         if not it.ok:
             return "—"
         d = self.state.decision(it.rel_path)
         if not self.state.needs_composition(it):
-            return "Coincideix"
-        return {FitMode.CROP: "Retall", FitMode.PAD: "Marges"}.get(d.mode, "Cal decidir")
+            return tr("library.comp.matches")
+        return d.mode.label if d.mode else tr("library.comp.undecided")
 
     def flags(self, idx):
         f = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
@@ -95,15 +99,15 @@ class InventoryModel(QAbstractTableModel):
             return Qt.CheckState.Checked if self.state.decision(it.rel_path).approved else Qt.CheckState.Unchecked
         if role == Qt.ItemDataRole.ForegroundRole and c == 6 and not it.ok:
             return QColor(255, 138, 128)
-        if role == Qt.ItemDataRole.ForegroundRole and c == 7 and self.composition_text(it) == "Cal decidir":
+        if role == Qt.ItemDataRole.ForegroundRole and c == 7 and self.undecided(it):
             return QColor(255, 204, 102)
         if role == Qt.ItemDataRole.ToolTipRole:
-            return "\n".join(filter(None, [it.message, *it.warnings, f"Perfil: {it.icc}" if it.icc else ""]))
+            return "\n".join(filter(None, [it.message, *it.warnings, tr("library.tooltip.profile", name=it.icc) if it.icc else ""]))
         if role != Qt.ItemDataRole.DisplayRole:
             return None
         return [
             "", it.rel_path, it.format or "", f"{it.width} × {it.height}" if it.width else "",
-            it.aspect_label, human_bytes(it.size_bytes), it.status.value + (f": {it.message}" if it.message and not it.ok else ""),
+            it.aspect_label, human_bytes(it.size_bytes), it.status.label + (f": {it.message}" if it.message and not it.ok else ""),
             self.composition_text(it), it.duplicate_of or "", " · ".join(it.warnings),
         ][c]
 
@@ -125,7 +129,7 @@ class CompositionPreview(QWidget):
         self.state = state
         self.pixmap: QPixmap | None = None
         self.item = None
-        self.message = "Selecciona una imatge per previsualitzar-la."
+        self.message = tr("library.preview.select")
         self.setMinimumSize(320, 220)
 
     def set_image(self, item, pixmap: QPixmap | None, message: str = "") -> None:
@@ -147,7 +151,7 @@ class CompositionPreview(QWidget):
             self._draw_fit(p, self.pixmap.width(), self.pixmap.height())
             p.setPen(QColor(255, 204, 102))
             p.drawText(self.rect().adjusted(8, 8, -8, -8), Qt.AlignmentFlag.AlignTop,
-                       "La proporció no coincideix: tria Retall (C) o Marges (M).")
+                       tr("library.preview.choose_mode"))
             return
         plan = make_plan((it.width, it.height), (tw, th), mode, d.anchor)
         if plan.mode is FitMode.PAD:
@@ -159,7 +163,7 @@ class CompositionPreview(QWidget):
             p.drawPixmap(QRectF(r.x() + ox * s, r.y() + oy * s, cw * s, ch * s), self.pixmap, QRectF(self.pixmap.rect()))
             p.setPen(QPen(QColor(94, 156, 255), 1))
             p.drawRect(r)
-            caption = "Marges explícits (cap contingut generat)"
+            caption = tr("library.preview.pad")
         else:
             r = self._draw_fit(p, it.width, it.height)
             s = r.width() / it.width
@@ -174,7 +178,7 @@ class CompositionPreview(QWidget):
                     p.fillRect(band, shade)
             p.setPen(QPen(QColor(94, 156, 255), 2))
             p.drawRect(crop)
-            caption = "Retall: la zona enfosquida es descarta" if plan.mode else "Proporció coincident: imatge sencera"
+            caption = tr("library.preview.crop") if plan.mode else tr("library.preview.match")
         p.setPen(QColor(220, 220, 220))
         p.drawText(self.rect().adjusted(8, 0, -8, -6), Qt.AlignmentFlag.AlignBottom, f"{caption} · {plan.describe()}")
 
@@ -207,16 +211,16 @@ class LibraryTab(QWidget):
     # ---------- construcció
     def _build(self) -> None:
         top = QHBoxLayout()
-        self.btn_folder = QPushButton("&Tria la carpeta d'origen…")
+        self.btn_folder = QPushButton(tr("library.btn.folder"))
         self.btn_folder.clicked.connect(self.choose_folder)
-        self.lbl_folder = QLabel("Cap carpeta seleccionada")
+        self.lbl_folder = QLabel(tr("common.no_folder"))
         self.lbl_folder.setProperty("role", "muted")
-        self.chk_sub = QCheckBox("Inclou les &subcarpetes")
+        self.chk_sub = QCheckBox(tr("library.chk.subfolders"))
         self.chk_sub.setChecked(self.state.settings.include_subfolders)
-        self.btn_scan = QPushButton("&Inventaria")
+        self.btn_scan = QPushButton(tr("library.btn.scan"))
         self.btn_scan.setEnabled(False)
         self.btn_scan.clicked.connect(self.start_scan)
-        self.btn_cancel = QPushButton("Cancel·la")
+        self.btn_cancel = QPushButton(tr("common.cancel"))
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(lambda: self.task and self.task.cancel())
         for w in (self.btn_folder, self.lbl_folder):
@@ -227,7 +231,7 @@ class LibraryTab(QWidget):
 
         self.progress = QProgressBar()
         self.progress.setVisible(False)
-        self.lbl_summary = QLabel("Tria una carpeta i prem «Inventaria». No es processa res fins que aprovis el lot.")
+        self.lbl_summary = QLabel(tr("library.summary.start"))
         self.lbl_summary.setWordWrap(True)
 
         self.model = InventoryModel(self.state)
@@ -240,14 +244,14 @@ class LibraryTab(QWidget):
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.selectionModel().currentRowChanged.connect(self._on_current)
         self.table.doubleClicked.connect(lambda _i: self.open_compare.emit())
-        self.table.setAccessibleName("Inventari d'imatges")
+        self.table.setAccessibleName(tr("library.table.accessible"))
 
         right = QVBoxLayout()
         self.preview = CompositionPreview(self.state)
         right.addWidget(self.preview, 1)
         comp_row = QHBoxLayout()
-        self.rb_crop = QRadioButton("&Retall (C)")
-        self.rb_pad = QRadioButton("&Marges (M)")
+        self.rb_crop = QRadioButton(tr("library.rb.crop"))
+        self.rb_pad = QRadioButton(tr("library.rb.pad"))
         self.group = QButtonGroup(self)
         self.group.setExclusive(False)
         for rb in (self.rb_crop, self.rb_pad):
@@ -258,7 +262,7 @@ class LibraryTab(QWidget):
         comp_row.addStretch(1)
         right.addLayout(comp_row)
         self.sl_x, self.sl_y = QSlider(Qt.Orientation.Horizontal), QSlider(Qt.Orientation.Horizontal)
-        for label, sl in (("Posició horitzontal", self.sl_x), ("Posició vertical", self.sl_y)):
+        for label, sl in ((tr("library.slider.h"), self.sl_x), (tr("library.slider.v"), self.sl_y)):
             row = QHBoxLayout()
             lab = QLabel(label)
             row.addWidget(lab)
@@ -269,11 +273,11 @@ class LibraryTab(QWidget):
             row.addWidget(sl, 1)
             right.addLayout(row)
         btns = QHBoxLayout()
-        self.btn_apply_sel = QPushButton("Aplica aquesta composició a les seleccionades")
+        self.btn_apply_sel = QPushButton(tr("library.btn.apply_sel"))
         self.btn_apply_sel.clicked.connect(self.apply_to_selected)
-        self.btn_approve = QPushButton("&Aprova les seleccionades (Espai)")
+        self.btn_approve = QPushButton(tr("library.btn.approve"))
         self.btn_approve.clicked.connect(lambda: self.set_approved_selected(None))
-        self.btn_compare = QPushButton("Obre al c&omparador")
+        self.btn_compare = QPushButton(tr("library.btn.compare"))
         self.btn_compare.clicked.connect(self.open_compare.emit)
         for b in (self.btn_apply_sel, self.btn_approve, self.btn_compare):
             btns.addWidget(b)
@@ -307,7 +311,7 @@ class LibraryTab(QWidget):
 
     # ---------- carpeta i inventari
     def choose_folder(self) -> None:
-        d = QFileDialog.getExistingDirectory(self, "Tria la carpeta d'imatges a revisar")
+        d = QFileDialog.getExistingDirectory(self, tr("library.dialog.folder"))
         if d:
             self.set_source(Path(d))
 
@@ -354,7 +358,7 @@ class LibraryTab(QWidget):
             self.table.selectRow(0)
 
     def _on_task_failed(self, code: str, msg: str) -> None:
-        QMessageBox.warning(self, "Error", msg)
+        QMessageBox.warning(self, tr("common.error_title"), msg)
 
     def _update_summary(self) -> None:
         inv = self.state.inventory
@@ -365,17 +369,18 @@ class LibraryTab(QWidget):
         dups = sum(1 for i in items if i.duplicate_of)
         appr = len(self.state.approved_items())
         need = sum(1 for i in self.state.approved_items() if not self.state.is_ready(i))
-        parts = [f"{len(items)} imatges", f"{ok} aptes", f"{len(items) - ok} no aptes", f"{appr} aprovades"]
+        parts = [tr("library.summary.images", n=len(items)), tr("library.summary.ok", n=ok),
+                 tr("library.summary.not_ok", n=len(items) - ok), tr("library.summary.approved", n=appr)]
         if need:
-            parts.append(f"{need} aprovades pendents de decidir composició")
+            parts.append(tr("library.summary.need", n=need))
         if dups:
-            parts.append(f"{dups} duplicats exactes (no s'esborra res)")
+            parts.append(tr("library.summary.dups", n=dups))
         if inv.skipped_links:
-            parts.append(f"{inv.skipped_links} enllaços/junctions omesos")
+            parts.append(tr("library.summary.links", n=inv.skipped_links))
         if inv.ignored_files:
-            parts.append(f"{inv.ignored_files} fitxers no d'imatge ignorats")
+            parts.append(tr("library.summary.ignored", n=inv.ignored_files))
         if inv.cancelled:
-            parts.insert(0, "INVENTARI CANCEL·LAT (parcial)")
+            parts.insert(0, tr("library.summary.cancelled"))
         self.lbl_summary.setText(" · ".join(parts))
 
     # ---------- selecció i composició
@@ -410,17 +415,17 @@ class LibraryTab(QWidget):
         self.rb_crop.setEnabled(enabled and need)
         self.rb_pad.setEnabled(enabled and need)
         tw, th = self.state.target()
-        info = [f"Destinació {tw}×{th}."]
+        info = [tr("library.info.target", w=tw, h=th)]
         if it.ok and not need:
-            info.append("La proporció coincideix: no cal retall ni marges.")
+            info.append(tr("library.info.matches"))
         if it.ok and it.width >= tw and it.height >= th and (it.width, it.height) == (tw, th):
-            info.append("Ja té la mida final: no es reescalarà.")
+            info.append(tr("library.info.final_size"))
         elif it.ok and (it.width < tw or it.height < th):
-            info.append("Cal ampliar: la mida de sortida no implica resolució nativa.")
+            info.append(tr("library.info.upscale"))
         if not it.ok:
-            info.append(f"No apta: {it.status.value}. {it.message}")
+            info.append(tr("library.info.unusable", status=it.status.label, message=it.message))
         if it.duplicate_of:
-            info.append(f"Duplicat exacte de «{it.duplicate_of}».")
+            info.append(tr("library.info.duplicate", name=it.duplicate_of))
         self.lbl_info.setText(" ".join(info))
 
     def _on_decisions(self) -> None:
@@ -474,13 +479,13 @@ class LibraryTab(QWidget):
             self.preview.set_image(None, None)
             return
         if not it.ok:
-            self.preview.set_image(None, None, f"No apta: {it.status.value}\n{it.message}")
+            self.preview.set_image(None, None, tr("library.preview.unusable", status=it.status.label, message=it.message))
             return
         if it.rel_path in self._cache:
             self._cache.move_to_end(it.rel_path)
             self.preview.set_image(it, self._cache[it.rel_path])
             return
-        self.preview.set_image(None, None, "Carregant la previsualització…")
+        self.preview.set_image(None, None, tr("library.preview.loading"))
         if self.preview_task and self.preview_task.isRunning():
             self.preview_task.cancel()
         path, rel = it.abs_path, it.rel_path

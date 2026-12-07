@@ -23,7 +23,7 @@ needs_runtime = pytest.mark.skipif(not _ok, reason=f"motor neuronal no disponibl
 def test_missing_model_is_reported_not_hidden(tmp_path, monkeypatch):
     monkeypatch.setenv("WALLPAPER_STUDIO_MODELS_DIR", str(tmp_path))
     ok, why = neural.OnnxSREngine("realesr-general-x4v3", "cpu").availability()
-    assert not ok and "no instal·lat" in why
+    assert not ok and "not installed" in why
 
 
 def test_hash_mismatch_makes_engine_unavailable(tmp_path, monkeypatch):

@@ -29,6 +29,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from . import errors, fsutil
+from .i18n import tr
 from .imageio import _decode, _open_checked
 from .inventory import SUPPORTED_EXT, iter_files
 
@@ -107,10 +108,10 @@ class DupGroup:
     def kind(self) -> str:
         others = self.members[1:]
         if all(m.exact for m in others):
-            return "còpies exactes"
+            return tr("dup.kind.exact")
         if all(m.suggested_delete for m in others):
-            return "mateixa foto (mida o compressió diferent)"
-        return "fotos semblants: revisa-les"
+            return tr("dup.kind.same")
+        return tr("dup.kind.similar")
 
 
 @dataclass
@@ -145,7 +146,7 @@ def _analyse(path: Path, root: Path) -> PhotoInfo:
     except errors.WSError as e:
         info.error = e.message
     except Exception as e:  # visible, no amagat
-        info.error = f"Error inesperat: {e!r}"
+        info.error = tr("error.unexpected", error=repr(e))
     return info
 
 
@@ -212,7 +213,7 @@ def scan_duplicates(root: Path, recursive: bool = True, cancel: threading.Event 
                     progress: ProgressCb | None = None, workers: int | None = None) -> DupResult:
     root = Path(root)
     if not root.is_dir():
-        raise errors.WSError(errors.READ_ERROR, "La carpeta no existeix o no és accessible.")
+        raise errors.WSError(errors.READ_ERROR, tr("dup.no_folder"))
     files, skipped = iter_files(root, recursive)
     images = [p for p in files if p.suffix.lower() in SUPPORTED_EXT]
     unsupported = len(files) - len(images)
@@ -224,7 +225,7 @@ def scan_duplicates(root: Path, recursive: bool = True, cancel: threading.Event 
         try:
             for n, fut in enumerate(as_completed(futs), 1):
                 if cancel is not None and cancel.is_set():
-                    raise errors.WSError(errors.CANCELLED, "Cerca cancel·lada.")
+                    raise errors.WSError(errors.CANCELLED, tr("dup.cancelled"))
                 info = fut.result()
                 photos.append(info)
                 if progress:
@@ -273,28 +274,28 @@ def delete_marked(result: DupResult, marked: set[str], trash: Callable[[Path], N
         if not to_delete:
             continue
         if not kept:
-            rep.outcomes += [DeleteOutcome(p.rel_path, False, "No s'elimina: el grup s'hauria quedat sense cap còpia.")
+            rep.outcomes += [DeleteOutcome(p.rel_path, False, tr("dup.del.no_copy_left"))
                              for p in to_delete]
             continue
         if not any(p.path.exists() and fsutil.sha256_file(p.path) == p.sha256 for p in kept):
             rep.outcomes += [DeleteOutcome(p.rel_path, False,
-                                           "No s'elimina: la còpia que es conserva ja no hi és o ha canviat.")
+                                           tr("dup.del.keeper_changed"))
                              for p in to_delete]
             continue
         for p in to_delete:
             if cancel is not None and cancel.is_set():
-                rep.outcomes.append(DeleteOutcome(p.rel_path, False, "Cancel·lat: no s'ha tocat."))
+                rep.outcomes.append(DeleteOutcome(p.rel_path, False, tr("dup.del.cancelled")))
                 continue
             try:
                 fsutil.ensure_inside(p.path, result.root)
                 if not p.path.is_file():
-                    raise errors.WSError(errors.READ_ERROR, "El fitxer ja no hi és.")
+                    raise errors.WSError(errors.READ_ERROR, tr("dup.del.gone"))
                 if fsutil.sha256_file(p.path) != p.sha256:
-                    raise errors.WSError(errors.SOURCE_CHANGED, "El fitxer ha canviat des de l'anàlisi; torna a cercar.")
+                    raise errors.WSError(errors.SOURCE_CHANGED, tr("dup.del.changed"))
                 trash(p.path)
                 rep.outcomes.append(DeleteOutcome(p.rel_path, True))
             except errors.WSError as e:
                 rep.outcomes.append(DeleteOutcome(p.rel_path, False, e.message + (f" ({e.detail})" if e.detail else "")))
             except Exception as e:
-                rep.outcomes.append(DeleteOutcome(p.rel_path, False, f"Error inesperat: {e!r}"))
+                rep.outcomes.append(DeleteOutcome(p.rel_path, False, tr("error.unexpected", error=repr(e))))
     return rep

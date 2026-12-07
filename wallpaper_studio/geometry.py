@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from . import errors
+from .i18n import tr
 
 # Diferència màxima, en píxels de destinació, per considerar que la proporció coincideix.
 ASPECT_TOLERANCE_PX = 0.5
@@ -17,6 +18,11 @@ ASPECT_TOLERANCE_PX = 0.5
 class FitMode(str, Enum):
     CROP = "retall"   # omple el destí i retalla l'excedent
     PAD = "marges"    # encabeix la imatge sencera i afegeix marges de color pla
+
+    @property
+    def label(self) -> str:
+        """Nom per mostrar a l'usuari (el valor és estable i surt als informes)."""
+        return tr(f"fitmode.{self.name}")
 
 
 @dataclass(frozen=True)
@@ -40,16 +46,15 @@ class Plan:
 
     def describe(self) -> str:
         if self.mode is None:
-            base = "Proporció coincident"
+            base = tr("geometry.match")
         elif self.mode is FitMode.CROP:
             x0, y0, x1, y1 = self.crop_box
-            base = f"Retall de {x1 - x0:.0f}×{y1 - y0:.0f} px de l'original"
+            base = tr("geometry.crop", w=f"{x1 - x0:.0f}", h=f"{y1 - y0:.0f}")
         else:
-            base = f"Marges: contingut {self.content_size[0]}×{self.content_size[1]}"
+            base = tr("geometry.pad", w=self.content_size[0], h=self.content_size[1])
         if not self.resample_needed:
-            return base + ", sense reescalar"
-        verb = "ampliació" if self.is_upscale else "reducció"
-        return f"{base}, {verb} ×{self.scale:.3f}"
+            return tr("geometry.no_rescale", base=base)
+        return tr("geometry.upscale" if self.is_upscale else "geometry.downscale", base=base, scale=f"{self.scale:.3f}")
 
 
 def aspect_matches(src: tuple[int, int], dst: tuple[int, int]) -> bool:
@@ -61,7 +66,7 @@ def aspect_matches(src: tuple[int, int], dst: tuple[int, int]) -> bool:
 
 def _validate(src: tuple[int, int], dst: tuple[int, int]) -> None:
     if min(src) < 1 or min(dst) < 1:
-        raise errors.WSError(errors.INVALID_TARGET, "Dimensions no vàlides.", f"{src} -> {dst}")
+        raise errors.WSError(errors.INVALID_TARGET, tr("geometry.invalid"), f"{src} -> {dst}")
 
 
 def _clamp01(v: float) -> float:
@@ -87,7 +92,7 @@ def make_plan(
     if mode is None:
         raise errors.WSError(
             errors.NEEDS_COMPOSITION,
-            "La proporció no coincideix: cal triar retall o marges abans de processar.",
+            tr("geometry.needs_mode"),
             f"{sw}x{sh} -> {dw}x{dh}",
         )
 
@@ -106,4 +111,4 @@ def make_plan(
         ox, oy = round((dw - cw) * ax), round((dh - ch) * ay)
         return Plan(src, dst, mode, (0.0, 0.0, float(sw), float(sh)), (cw, ch), (ox, oy), s, (cw, ch) != (sw, sh))
 
-    raise errors.WSError(errors.INVALID_OPTION, f"Mode de composició desconegut: {mode}")
+    raise errors.WSError(errors.INVALID_OPTION, tr("geometry.unknown_mode", mode=mode))

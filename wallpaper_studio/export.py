@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from . import errors, fsutil
+from .i18n import tr
 from .pipeline import RenderResult
 
 TMP_PREFIX = ".ws-tmp-"
@@ -31,19 +32,19 @@ def check_output_dir(out_dir: Path, source_root: Path | None) -> list[str]:
     """Valida la destinació. Error si coincideix amb l'origen; avís si n'és a dins."""
     out_dir = Path(out_dir)
     if not out_dir.is_dir():
-        raise errors.WSError(errors.OUTPUT_INVALID, "La carpeta de sortida no existeix.")
+        raise errors.WSError(errors.OUTPUT_INVALID, tr("export.no_out"))
     if fsutil.is_link_like(out_dir):
-        raise errors.WSError(errors.OUTPUT_INVALID, "La carpeta de sortida no pot ser un enllaç o junction.")
+        raise errors.WSError(errors.OUTPUT_INVALID, tr("export.out_link"))
     warns: list[str] = []
     if source_root is not None:
         if fsutil.same_path(out_dir, source_root):
             raise errors.WSError(
-                errors.OUTPUT_EQUALS_SOURCE, "La carpeta de sortida coincideix amb la d'origen. Tria'n una altra."
+                errors.OUTPUT_EQUALS_SOURCE, tr("export.same_as_source")
             )
         if fsutil.is_within(out_dir, source_root):
-            warns.append("La sortida és dins de la carpeta d'origen; s'exclourà dels inventaris.")
+            warns.append(tr("export.inside_source"))
         if fsutil.is_within(source_root, out_dir):
-            warns.append("La carpeta d'origen és dins de la de sortida.")
+            warns.append(tr("export.source_inside"))
     return warns
 
 
@@ -61,9 +62,9 @@ def _check_space(out_dir: Path, img: Image.Image) -> None:
     try:
         free = shutil.disk_usage(out_dir).free
     except OSError as e:
-        raise errors.WSError(errors.WRITE_ERROR, "No s'ha pogut consultar l'espai lliure.", str(e)) from e
+        raise errors.WSError(errors.WRITE_ERROR, tr("export.no_free_space_check"), str(e)) from e
     if free < estimate:
-        raise errors.WSError(errors.NO_SPACE, "No hi ha prou espai lliure a la destinació.", f"lliure={free}")
+        raise errors.WSError(errors.NO_SPACE, tr("export.no_space"), f"free={free}")
 
 
 def validate_png(path: Path, size: tuple[int, int], mode: str, icc: bytes | None) -> None:
@@ -74,17 +75,17 @@ def validate_png(path: Path, size: tuple[int, int], mode: str, icc: bytes | None
             im.load()
             problems = []
             if im.format != "PNG":
-                problems.append(f"format {im.format}")
+                problems.append(tr("export.problem.format", format=im.format))
             if im.size != size:
-                problems.append(f"mida {im.size} != {size}")
+                problems.append(tr("export.problem.size", got=im.size, expected=size))
             if im.mode != mode:
-                problems.append(f"mode {im.mode} != {mode}")
+                problems.append(tr("export.problem.mode", got=im.mode, expected=mode))
             if (im.info.get("icc_profile") or None) != icc:
-                problems.append("perfil ICC diferent de l'esperat")
+                problems.append(tr("export.problem.icc"))
     except Exception as e:
-        raise errors.WSError(errors.VALIDATION_FAILED, "La sortida no s'ha pogut reobrir correctament.", repr(e)) from e
+        raise errors.WSError(errors.VALIDATION_FAILED, tr("export.reopen_failed"), repr(e)) from e
     if problems:
-        raise errors.WSError(errors.VALIDATION_FAILED, "La sortida no supera la validació.", "; ".join(problems))
+        raise errors.WSError(errors.VALIDATION_FAILED, tr("export.validation_failed"), "; ".join(problems))
 
 
 def _publish(tmp: Path, out_dir: Path, base: str) -> Path:
@@ -100,7 +101,7 @@ def _publish(tmp: Path, out_dir: Path, base: str) -> Path:
             return cand
         except FileExistsError:
             continue
-    raise errors.WSError(errors.WRITE_ERROR, "No s'ha trobat cap nom lliure per a la sortida.")
+    raise errors.WSError(errors.WRITE_ERROR, tr("export.no_name"))
 
 
 def export_png(result: RenderResult, out_dir: Path, base_name: str) -> ExportInfo:
@@ -115,10 +116,10 @@ def export_png(result: RenderResult, out_dir: Path, base_name: str) -> ExportInf
                 kwargs["icc_profile"] = result.icc
             img.save(tmp, "PNG", **kwargs)
         except PermissionError as e:
-            raise errors.WSError(errors.WRITE_ERROR, "No hi ha permís d'escriptura a la carpeta de sortida.", str(e)) from e
+            raise errors.WSError(errors.WRITE_ERROR, tr("export.no_permission"), str(e)) from e
         except OSError as e:
             code = errors.NO_SPACE if getattr(e, "errno", None) == 28 else errors.WRITE_ERROR
-            raise errors.WSError(code, "No s'ha pogut escriure la sortida.", str(e)) from e
+            raise errors.WSError(code, tr("export.write_failed"), str(e)) from e
         validate_png(tmp, img.size, img.mode, result.icc)
         final = _publish(tmp, out_dir, base_name)
         return ExportInfo(final, img.size, img.mode, final.stat().st_size, fsutil.sha256_file(final))

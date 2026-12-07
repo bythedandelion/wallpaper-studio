@@ -16,11 +16,11 @@ from PySide6.QtWidgets import (
 )
 
 from .. import engines
+from ..i18n import tr
 from ..pipeline import RenderOptions, render_path
 from .common import AppState, Task, pil_to_qimage, to_display_srgb
 
-ZOOMS = [("Ajusta a la finestra (reduït, no és al píxel)", None), ("100 % (1 píxel = 1 píxel de pantalla)", 1.0),
-         ("200 %", 2.0), ("400 %", 4.0), ("800 %", 8.0)]
+ZOOMS = [("compare.zoom.fit", None), ("compare.zoom.100", 1.0), ("200 %", 2.0), ("400 %", 4.0), ("800 %", 8.0)]
 CACHE_MAX = 6  # ~15 MB per QHD RGBA: límit de memòria explícit
 
 
@@ -64,14 +64,14 @@ class Pane(QWidget):
     def __init__(self, title: str, default_engine: str) -> None:
         super().__init__()
         self.combo = QComboBox()
-        self.combo.setAccessibleName(f"Motor de la vista {title}")
+        self.combo.setAccessibleName(tr("compare.pane.accessible", title=title))
         for e in engines.all_engines():
             ok, why = e.availability()
-            self.combo.addItem(e.label + (" · NEURONAL" if e.neural else "") + ("" if ok else " (no disponible)"), e.id)
+            self.combo.addItem(e.label + (tr("engine.neural_tag") if e.neural else "") + ("" if ok else tr("engine.unavailable_tag")), e.id)
             if not ok:
                 self.combo.setItemData(self.combo.count() - 1, why, Qt.ItemDataRole.ToolTipRole)
         self.combo.setCurrentIndex(max(0, self.combo.findData(default_engine)))
-        self.chk_sharp = QCheckBox("+ nitidesa (paràmetres de Configuració)")
+        self.chk_sharp = QCheckBox(tr("compare.chk.sharpen"))
         self.view = ImageView()
         self.info = QLabel("—")
         self.info.setWordWrap(True)
@@ -100,17 +100,16 @@ class CompareTab(QWidget):
         self._cache: OrderedDict[tuple, tuple] = OrderedDict()
         self._tasks: dict[str, Task] = {}
         self._syncing = False
-        self.lbl_title = QLabel("Cap imatge seleccionada. Tria'n una a la Biblioteca.")
+        self.lbl_title = QLabel(tr("compare.no_image"))
         self.lbl_title.setProperty("role", "title")
         self.zoom = QComboBox()
         for label, z in ZOOMS:
-            self.zoom.addItem(label, z)
-        self.zoom.setAccessibleName("Zoom")
+            self.zoom.addItem(tr(label), z)
+        self.zoom.setAccessibleName(tr("compare.zoom"))
         self.zoom.currentIndexChanged.connect(self._on_zoom)
-        self.btn_refresh = QPushButton("&Actualitza")
+        self.btn_refresh = QPushButton(tr("compare.btn.refresh"))
         self.btn_refresh.clicked.connect(self.refresh)
-        note = QLabel("Les dues vistes tenen la mateixa mida de sortida i coordenades: el desplaçament i el zoom "
-                      "estan sincronitzats. Tecles: F ajusta, 1/2/4/8 zoom, arrossega per moure't.")
+        note = QLabel(tr("compare.note"))
         note.setWordWrap(True)
         note.setProperty("role", "muted")
         self.a = Pane("A", "original")
@@ -123,7 +122,7 @@ class CompareTab(QWidget):
 
         top = QHBoxLayout()
         top.addWidget(self.lbl_title, 1)
-        top.addWidget(QLabel("Zoom:"))
+        top.addWidget(QLabel(tr("compare.zoom_label")))
         top.addWidget(self.zoom)
         top.addWidget(self.btn_refresh)
         grid = QGridLayout()
@@ -180,7 +179,7 @@ class CompareTab(QWidget):
             return  # no es renderitza res mentre la pestanya no es veu
         it = self.state.item(self.state.current)
         if not it or not it.ok:
-            self.lbl_title.setText("Cap imatge apta seleccionada. Tria'n una a la Biblioteca.")
+            self.lbl_title.setText(tr("compare.no_usable"))
             for p in (self.a, self.b):
                 p.view.set_pixmap(None)
                 p.info.setText("—")
@@ -198,7 +197,7 @@ class CompareTab(QWidget):
         it = self.state.item(self.state.current)
         d = self.state.decision(it.rel_path)
         if self.state.needs_composition(it) and d.mode is None:
-            return "La proporció no coincideix: tria Retall o Marges a la Biblioteca per comparar."
+            return tr("compare.choose_mode")
         s = self.state.settings
         sharpen = None
         if pane.chk_sharp.isChecked():
@@ -225,7 +224,7 @@ class CompareTab(QWidget):
         old = self._tasks.get(key)
         if old and old.isRunning():
             old.cancel()
-        pane.info.setText("Renderitzant… (en segon pla)")
+        pane.info.setText(tr("compare.rendering"))
         path = it.abs_path
 
         def job(_p, cancel):
@@ -234,7 +233,7 @@ class CompareTab(QWidget):
 
         task = Task(job, self)
         task.succeeded.connect(lambda payload, k=key: self._on_rendered(k, payload))
-        task.failed.connect(lambda code, msg, p=pane: code != "CANCELLED" and p.info.setText(f"Error: {msg}"))
+        task.failed.connect(lambda code, msg, p=pane: code != "CANCELLED" and p.info.setText(tr("common.error_msg", message=msg)))
         task.delete_when_done(lambda t, k=key: self._tasks.get(k) is t and self._tasks.pop(k))
         self._tasks[key] = task
         task.start()
@@ -254,16 +253,16 @@ class CompareTab(QWidget):
 
     @staticmethod
     def _describe(rr) -> str:
-        neural = "SÍ: reconstrucció estimada, pot inventar textura" if rr.neural else "No"
+        neural = tr("compare.neural.yes") if rr.neural else tr("compare.neural.no")
         lines = [
-            f"<b>{rr.engine_label}</b> · {rr.image.width}×{rr.image.height} · PNG · motor {rr.engine_seconds * 1000:.0f} ms "
-            f"(total {rr.total_seconds * 1000:.0f} ms)",
-            f"Reconstrucció neuronal: {neural} · {rr.plan.describe()}",
+            tr("compare.info.engine", engine=rr.engine_label, w=rr.image.width, h=rr.image.height,
+               ms=f"{rr.engine_seconds * 1000:.0f}", total=f"{rr.total_seconds * 1000:.0f}"),
+            tr("compare.info.neural", neural=neural, plan=rr.plan.describe()),
         ]
         if rr.engine_id == "original":
-            lines.append("Vista d'inspecció: píxels de l'original ampliats sense interpolar. No s'exporta.")
+            lines.append(tr("compare.info.original"))
         if "nitidesa" in rr.params:
-            lines.append(f"Nitidesa: {rr.params['nitidesa']}")
+            lines.append(tr("compare.info.sharpen", params=rr.params["nitidesa"]))
         lines += [f"<span style='color:#ffcc66'>{w}</span>" for w in rr.warnings]
         return "<br>".join(lines)
 

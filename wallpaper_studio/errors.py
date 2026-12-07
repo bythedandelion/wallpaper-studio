@@ -1,11 +1,12 @@
-"""Errors estructurats del nucli. Cada error té un codi estable i un missatge en català."""
+"""Errors estructurats del nucli. Cada error té un codi estable i un missatge en l'idioma de la
+interfície (vegeu i18n.py)."""
 from __future__ import annotations
 
 
 class WSError(Exception):
     """Error controlat de Wallpaper Studio.
 
-    `code` és estable (per a tests, informes i traduccions futures);
+    `code` és estable (per a tests i informes);
     `message` és el text per a l'usuari; `detail` és informació tècnica opcional.
     """
 

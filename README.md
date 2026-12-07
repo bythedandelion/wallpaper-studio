@@ -11,7 +11,7 @@ A local Windows app that turns your images into wallpapers (QHD 2560 × 1440 by 
 - **100 % local**: no telemetry, no cloud, no background services.
 - **Honest about upscaling**: the app tells you when the output size does not mean native resolution or recovered detail.
 
-> **Language:** the user interface and the detailed documentation are in Catalan. UI labels are quoted below in Catalan, with an English translation where useful.
+> **Language:** the interface is available in English (default), Spanish and Catalan. Choose it in **Settings → Language**; it takes effect the next time you open the app. The detailed documentation is in Catalan.
 
 **Documentation (Catalan):** [user guide with screenshots](docs/GUIA.md) · [technical decisions](docs/decisions.md) · [benchmark](docs/benchmark.md) · [specification](docs/especificacio.md)
 
@@ -59,24 +59,25 @@ Then right-click «Wallpaper Studio» in the Start menu to pin it. If there is a
 
 ## Workflow
 
-1. **Library** («Biblioteca»):
-   - Click «Tria la carpeta d'origen…» (*choose source folder*), then «Inventaria» (*scan*). Nothing is deleted.
+1. **Library**:
+   - Click «Choose source folder…», then «Scan». Nothing is deleted.
    - Each file is listed with its format, dimensions, aspect ratio, status and exact duplicates (by hash). The status is fit, corrupt, animated, unsupported format or too large.
    - The list shows first the images that already match the target aspect ratio, then those that need crop or padding, and the unfit ones last. This lets you select a whole group with Shift + click.
 2. **Approve**: select rows and approve them with **Space**. If the aspect ratio does not match the target, choose **Crop (C)** or **Padding (M)** and adjust the position with the sliders. The preview shows the area that will be discarded, or the padding.
-3. **Comparator** («Comparador»): two synchronized views at the same output size.
-   - Pick an engine for each view: «Original (píxels sense interpolar)» (*unfiltered pixels*), Lanczos or bicubic, each with or without optional sharpening.
+3. **Comparator**: two synchronized views at the same output size.
+   - Pick an engine for each view: «Original (pixels without interpolation)», Lanczos or bicubic, each with or without optional sharpening.
    - Zoom: **F** fits the window (downscaled, not pixel-accurate), **1** is true 100 % (1 image pixel = 1 screen pixel, even with Windows display scaling), and **2/4/8** zoom in further.
    - Drag to pan: both views move together.
    - Under each view you see the engine, the resolution, the time taken and whether a neural reconstruction was used.
-4. **Queue and results** («Cua i resultats»):
-   - Choose an output folder different from the source folder, review the queue and press «Inicia el lot…» (*start batch*). There is a confirmation step.
+4. **Queue and results**:
+   - Choose an output folder different from the source folder, review the queue and press «Start batch…». There is a confirmation step.
    - You can cancel at any time; anything not processed stays "pending".
    - A report `informe-YYYYMMDD-HHMMSS.json` / `.csv` is written to the output folder.
-   - When a batch finishes, completed images are unchecked in the Library, while failed or pending ones stay approved. To reprocess only those, change the engine if needed and press «Inicia el lot…» again.
-5. **Settings** («Configuració»):
+   - When a batch finishes, completed images are unchecked in the Library, while failed or pending ones stay approved. To reprocess only those, change the engine if needed and press «Start batch…» again.
+5. **Settings**:
    - Output size: QHD, Full HD, 4K, or custom between 320 × 240 and 7680 × 4320.
    - Default engine, colour policy, padding colour and sharpening (off by default).
+   - Interface language: English, Spanish or Catalan.
 
 Output names: `<name>_<width>x<height>_<engine>.png`. If the file already exists, `_2`, `_3`… is appended. Nothing is ever overwritten.
 
@@ -96,10 +97,10 @@ The optional neural engine is **not** the default. In the benchmark it only wins
 It is optional: the app works the same without it.
 
 - Neural outputs are **estimated reconstructions**: they can invent texture or alter edges and patterns.
-- They are labelled «NEURONAL» in the UI and in the report.
+- They are labelled «NEURAL» in the UI and flagged as neural in the report.
 - Results and recommendation: [docs/benchmark.md](docs/benchmark.md) §6.
 
-**Requirement: the project must be in a short path**, such as `C:\WallpaperStudio`. ONNX Runtime's DLLs fail to load when the path exceeds Windows' classic 260-character limit. In that case the app tells you and the engine shows as «no disponible» (*unavailable*). You do not need to enable Windows long paths.
+**Requirement: the project must be in a short path**, such as `C:\WallpaperStudio`. ONNX Runtime's DLLs fail to load when the path exceeds Windows' classic 260-character limit. In that case the app tells you and the engine shows as «unavailable». You do not need to enable Windows long paths.
 
 1. Install ONNX Runtime with DirectML (about 26 MB, only inside `.venv`):
 
@@ -125,10 +126,10 @@ The conversion loads the weights with `weights_only=True` and checks that the ar
 - Each device is a separate engine, so the device is never switched silently. With DirectML, fallback to the CPU is disabled.
 - The neural engine only upscales: on a downscale it returns an error.
 
-**Mixed mode**, for batches with images of different sizes («… per ampliar · Lanczos per reduir», *… to upscale · Lanczos to downscale*):
+**Mixed mode**, for batches with images of different sizes («… to upscale · Lanczos to downscale»):
 - It uses the neural engine on images that need upscaling, and Lanczos on those that need downscaling or only cropping.
 - You have to choose it explicitly.
-- Each image records the engine actually used: in the file name, in the report's `engine_id` column and, in the comparator, as «(mode mixt)».
+- Each image records the engine actually used: in the file name, in the report's `engine_id` column and, in the comparator, as «(mixed mode)».
 - If the neural engine is unavailable, mixed mode is unavailable too; it never falls back to Lanczos silently.
 
 Removing the neural engine:
@@ -145,14 +146,14 @@ Get-ChildItem models -Exclude MANIFEST.json | Remove-Item
 
 Finds repeated photos in a folder you choose, even when they have a different size, format or compression.
 
-1. Click «Tria la carpeta…» (*choose folder*), then «Cerca duplicats» (*find duplicates*).
+1. Click «Choose folder…», then «Find duplicates».
    - Subfolders are included by default.
    - It analyses PNG, JPEG and WebP; other formats (HEIC, RAW…) are skipped and counted.
 2. Each group has a **best copy** (highest resolution) and the other photos. Only two kinds are marked automatically:
    - **exact copies** (identical bytes);
    - **the same photo at another size or compression**. The list shows which photo it is a copy of.
 3. **Similar** photos (bursts, or versions edited for brightness, colour or crop) appear in the group but are **never marked automatically**. You decide: the panel on the right shows the copy being kept next to the selected one.
-4. Click «Envia les marcades a la paperera…» (*send marked to the Recycle Bin*). There is a confirmation step, and:
+4. Click «Send marked to the Recycle Bin…». There is a confirmation step, and:
    - Files go to the **Recycle Bin**, so you can restore them until you empty it.
    - At least **one photo per group** is always kept. The app does not let you mark them all.
    - Right before each deletion, the app checks that the photo has not changed since the scan and that the copy being kept still exists.
@@ -199,7 +200,8 @@ File: `%LOCALAPPDATA%\WallpaperStudio\config.json`. It holds preferences only, n
     "pad_color": "#000000",
     "sharpen_enabled": false,
     "sharpen_radius": 1.0, "sharpen_percent": 40, "sharpen_threshold": 3,
-    "include_subfolders": false
+    "include_subfolders": false,
+    "language": "en"               // en | es | ca
   }
 }
 ```

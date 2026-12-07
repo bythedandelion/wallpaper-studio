@@ -10,6 +10,7 @@ from PIL import Image, ImageFilter
 
 from . import engines, errors, limits
 from .geometry import FitMode, Plan, make_plan
+from .i18n import tr
 from .imageio import LoadedImage, load_for_processing
 
 
@@ -30,7 +31,7 @@ class Sharpen:
         p0, p1 = self.PERCENT_RANGE
         t0, t1 = self.THRESHOLD_RANGE
         if not (r0 <= self.radius <= r1 and p0 <= self.percent <= p1 and t0 <= self.threshold <= t1):
-            raise errors.WSError(errors.INVALID_OPTION, "Paràmetres de nitidesa fora de límits.", repr(self))
+            raise errors.WSError(errors.INVALID_OPTION, tr("pipeline.sharpen_range"), repr(self))
         return self
 
 
@@ -61,7 +62,7 @@ class RenderResult:
 
 def check_cancel(cancel: threading.Event | None) -> None:
     if cancel is not None and cancel.is_set():
-        raise errors.WSError(errors.CANCELLED, "Operació cancel·lada.")
+        raise errors.WSError(errors.CANCELLED, tr("error.cancelled"))
 
 
 def _apply_sharpen(img: Image.Image, sh: Sharpen) -> Image.Image:
@@ -96,7 +97,7 @@ def render_loaded(loaded: LoadedImage, opts: RenderOptions, cancel: threading.Ev
     warnings = list(loaded.notes)
     if plan.scale >= limits.LARGE_UPSCALE_WARNING and plan.resample_needed:
         warnings.append(
-            f"Ampliació ×{plan.scale:.2f}: la mida de sortida no implica resolució nativa ni detall recuperat."
+            tr("pipeline.large_upscale", scale=f"{plan.scale:.2f}")
         )
     chosen = engine.select(plan) if hasattr(engine, "select") else engine  # mode mixt: es resol per imatge
     check_cancel(cancel)
@@ -106,12 +107,12 @@ def render_loaded(loaded: LoadedImage, opts: RenderOptions, cancel: threading.Ev
     except errors.WSError:
         raise
     except MemoryError as e:
-        raise errors.WSError(errors.ENGINE_FAILED, "Memòria insuficient per processar la imatge.") from e
+        raise errors.WSError(errors.ENGINE_FAILED, tr("pipeline.memory")) from e
     except Exception as e:
-        raise errors.WSError(errors.ENGINE_FAILED, f"El motor «{chosen.label}» ha fallat.", repr(e)) from e
+        raise errors.WSError(errors.ENGINE_FAILED, tr("pipeline.engine_failed", engine=chosen.label), repr(e)) from e
     engine_s = time.perf_counter() - te
     if content.size != plan.content_size:
-        raise errors.WSError(errors.ENGINE_FAILED, "El motor ha retornat una mida inesperada.", f"{content.size}")
+        raise errors.WSError(errors.ENGINE_FAILED, tr("pipeline.bad_size"), f"{content.size}")
     check_cancel(cancel)
     params = dict(chosen.params())
     if chosen is not engine:
@@ -133,7 +134,7 @@ def render_loaded(loaded: LoadedImage, opts: RenderOptions, cancel: threading.Ev
         icc=loaded.icc_out,
         plan=plan,
         engine_id=chosen.id,
-        engine_label=chosen.label + (" (mode mixt)" if chosen is not engine else ""),
+        engine_label=chosen.label + (tr("engine.mixed_mode") if chosen is not engine else ""),
         neural=chosen.neural,
         engine_seconds=engine_s,
         total_seconds=time.perf_counter() - t0,
